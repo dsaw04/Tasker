@@ -47,16 +47,8 @@ export const handleOverdueTasks = async (userId) => {
   );
 
   if (overdueTasks.modifiedCount > 0) {
-    const userMetrics = await UserMetrics.findOneAndUpdate(
-      { user: userId },
-      { $set: { streak: 0 } },
-      { new: true }
-    );
-
-    if (userMetrics) {
-      const cacheKey = `streak:${userId}`;
-      await redisClient.set(cacheKey, 0, { EX: 86400 });
-    }
+    await UserMetrics.updateOne({ user: userId }, { $set: { streak: 0 } });
+    await redisClient.del(`streak:${userId}`);
   }
 };
 

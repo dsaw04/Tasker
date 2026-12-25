@@ -1,5 +1,6 @@
 import User from "./models/userModel.js";
 import Task from "./models/taskModel.js";
+import PastTask from "./models/pastTaskModel.js";
 import UserMetrics from "./models/userMetricsModel.js";
 
 /**
@@ -18,6 +19,7 @@ export const deleteGuestUsersAndTasks = async () => {
 
     await Promise.all([
       Task.deleteMany({ user: { $in: guestUserIds } }),
+      PastTask.deleteMany({ user: { $in: guestUserIds } }),
       UserMetrics.deleteMany({ user: { $in: guestUserIds } }),
       User.deleteMany({ _id: { $in: guestUserIds } }),
     ]);

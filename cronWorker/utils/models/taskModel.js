@@ -26,6 +26,11 @@ const taskSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Restored after it was completed: finishing it again adds no second point.
+    isCountedInStreak: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

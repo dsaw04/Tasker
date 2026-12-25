@@ -1,11 +1,18 @@
-export const dailyTasksTemplate = (username, tasks) => {
+const formatDueDate = (date, timeZone) =>
+  new Date(date).toLocaleString("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  });
+
+export const dailyTasksTemplate = (username, tasks, timeZone) => {
   const taskList = tasks
     .map(
       (task) => `
       <li style="margin-bottom: 10px; padding: 10px; background: #f7f7f7; border-radius: 5px;">
         <strong>${task.description || "Untitled Task"}</strong><br/>
         <span style="color: #555;">Due: ${
-          task.date ? new Date(task.date).toLocaleString() : "Invalid Date"
+          task.date ? formatDueDate(task.date, timeZone) : "Invalid Date"
         }</span><br/>
         <span style="color: #777;">${task.status || "No status provided"}</span>
       </li>

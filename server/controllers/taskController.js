@@ -6,7 +6,7 @@ import {
   isDuplicateTask,
   isTodayOrFuture,
 } from "../utils/taskUtils.js";
-import { incrementUserStreak } from "../utils/userMetricUtils.js";
+import { closeTask } from "../utils/pastTaskUtils.js";
 
 //Create a new task for a given user. Ensures the task is a valid task for the future.
 export const create = async (req, res) => {
@@ -167,7 +167,7 @@ export const updateTask = async (req, res) => {
   }
 };
 
-//Delete a given user task.
+//Delete a given user task. It can be restored until its retention is over.
 export const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
@@ -181,14 +181,12 @@ export const deleteTask = async (req, res) => {
 
     const task = await Task.findOne({ _id: id, user: req.user });
 
-    if (!task) {
+    if (!task || !(await closeTask(task, "deleted"))) {
       return res.status(404).json({
         success: false,
         message: "Task not found or unauthorized access.",
       });
     }
-
-    await task.deleteOne();
 
     res.status(200).json({
       success: true,
@@ -205,7 +203,7 @@ export const deleteTask = async (req, res) => {
   }
 };
 
-//Marks a task as done.
+//Marks a task as done. This adds to the streak if the task is not overdue.
 export const markDone = async (req, res) => {
   try {
     const { id } = req.params;
@@ -218,19 +216,13 @@ export const markDone = async (req, res) => {
     }
 
     const task = await Task.findOne({ _id: id, user: req.user });
-    if (!task) {
+    if (!task || !(await closeTask(task, "completed"))) {
       return res.status(404).json({
         success: false,
         message: "Task not found or unauthorized access.",
       });
     }
 
-    // Increment streak only if task is **not overdue**
-    if (!task.isOverdue) {
-      await incrementUserStreak(req.user);
-    }
-
-    await task.deleteOne();
     return res.status(200).json({
       success: true,
       message: "Task marked as done and streak updated successfully!",

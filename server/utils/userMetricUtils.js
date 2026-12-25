@@ -22,18 +22,13 @@ export const getUserStreak = async (userId) => {
 };
 
 /**
- * Increments user streak, using Redis cache first.
+ * Adds one point to the user's streak. Atomic, so points of tasks that are
+ * finished at the same moment all count.
  */
 export const incrementUserStreak = async (userId) => {
-  const cacheKey = `streak:${userId}`;
-  let userMetrics = await UserMetrics.findOne({ user: userId });
-
-  userMetrics.streak += 1;
-  await userMetrics.save();
-
-  await redisClient.set(cacheKey, userMetrics.streak, { EX: 86400 });
-
-  return userMetrics.streak;
+  await UserMetrics.updateOne({ user: userId }, { $inc: { streak: 1 } });
+  // The next read fills it again. Writing it here could store an older number.
+  await redisClient.del(`streak:${userId}`);
 };
 
 /*

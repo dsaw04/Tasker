@@ -1,5 +1,12 @@
 import { body } from "express-validator";
 
+export const passwordRules = (chain) =>
+  chain
+    .isLength({ min: 8 }).withMessage("Password must be at least 8 characters")
+    .matches(/[A-Z]/).withMessage("Password must contain at least one uppercase letter")
+    .matches(/[0-9]/).withMessage("Password must contain at least one number")
+    .matches(/[!@#$%&^*]/).withMessage("Password must contain at least one special character (!@#$%&^*)");
+
 export const validateUserRegistration = [
   body("username")
     .trim()
@@ -10,10 +17,5 @@ export const validateUserRegistration = [
     .trim()
     .isEmail().withMessage("Invalid email format"),
 
-  body("password")
-    .trim()
-    .isLength({ min: 8 }).withMessage("Password must be at least 8 characters")
-    .matches(/[A-Z]/).withMessage("Password must contain at least one uppercase letter")
-    .matches(/[0-9]/).withMessage("Password must contain at least one number")
-    .matches(/[!@#$%&^*]/).withMessage("Password must contain at least one special character (!@#$%&^*)"),
+  passwordRules(body("password").trim()),
 ];
