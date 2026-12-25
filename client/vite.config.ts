@@ -8,8 +8,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
-      // The full player needs eval() for expressions, which our animations don't use.
-      "lottie-web": "lottie-web/build/player/lottie_light",
     },
   },
   server: {

@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { IconButton } from "@/components/icon-button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -19,19 +19,26 @@ export function CreateTaskDialog() {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <IconButton label="Add a task">
-          <Plus />
-        </IconButton>
+        <Button
+          size="xl"
+          className="group/add hover:bg-primary-hover active:scale-[0.98] max-md:h-13 max-md:flex-1"
+        >
+          <Plus
+            strokeWidth={1.75}
+            className="transition-transform duration-300 group-hover/add:rotate-90"
+          />
+          Add task
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add a New Task</DialogTitle>
+          <DialogTitle>Add a task</DialogTitle>
           <DialogDescription>
             Describe the task and choose when it is due.
           </DialogDescription>
         </DialogHeader>
         <TaskForm
-          submitLabel="Add Task"
+          submitLabel="Add task"
           pendingLabel="Adding..."
           isPending={createTask.isPending}
           onSubmit={(input) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getTaskView, type TaskFilters } from "./task-view";
+import { getTaskView, type PageSize, type TaskFilters } from "./task-view";
 import type { Task } from "./types";
 import { parseTaskFilters } from "./use-task-filters";
 
@@ -57,6 +57,7 @@ describe("getTaskView", () => {
       "Ask about rent",
       "Pay rent",
       "Zip files",
+      "call the bank",
     ]);
   });
 
@@ -65,8 +66,32 @@ describe("getTaskView", () => {
     expect(overdue.map(({ description }) => description)).toEqual(["Buy milk"]);
   });
 
+  it("splits the list into pages of the chosen size, or 15", () => {
+    const many = Array.from({ length: 21 }, (_, index) =>
+      task(`Task ${index}`, new Date(2025, 4, 8, 9, index))
+    );
+    const getPage = (count: number, page: number, pageSize?: PageSize) =>
+      getTaskView(
+        many.slice(0, count),
+        { search: "", date: null, sort: "chronological", page },
+        NOW,
+        pageSize
+      );
+
+    expect(getPage(15, 1)).toMatchObject({ pageCount: 1 });
+    expect(getPage(16, 1).tasks).toHaveLength(15);
+    expect(getPage(16, 2)).toMatchObject({
+      pageCount: 2,
+      tasks: [{ description: "Task 15" }],
+    });
+    expect(getPage(21, 3, 10)).toMatchObject({
+      pageCount: 3,
+      tasks: [{ description: "Task 20" }],
+    });
+    expect(getPage(21, 1, 20).tasks).toHaveLength(20);
+  });
+
   it("falls back to the last page when the list has shrunk", () => {
-    expect(view({ page: 2 }).tasks).toHaveLength(1);
     expect(view({ page: 2, search: "rent" })).toMatchObject({
       page: 1,
       pageCount: 1,

@@ -4,6 +4,9 @@ import { format } from "date-fns";
 export const toDayKey = (date: Date | string) =>
   format(new Date(date), "yyyy-MM-dd");
 
-/** Value for an `<input type="datetime-local">`, in the user's time zone. */
-export const toDateTimeInputValue = (date: Date | string) =>
-  format(new Date(date), "yyyy-MM-dd'T'HH:mm");
+/** Value for an `<input type="time">`, in the user's time zone. */
+export const toTimeInputValue = (date: Date | string) =>
+  format(new Date(date), "HH:mm");
+
+/** Local date and time from the values of a date and a time input. */
+export const joinDateTime = (day: string, time: string) => `${day}T${time}`;

@@ -1,6 +1,4 @@
-import { SquarePen } from "lucide-react";
-import { useState } from "react";
-import { IconButton } from "@/components/icon-button";
+import { useState, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
@@ -13,28 +11,29 @@ import { useUpdateTask } from "../api";
 import type { Task } from "../types";
 import { TaskForm } from "./task-form";
 
-export function UpdateTaskDialog({ task }: { task: Task }) {
+interface UpdateTaskDialogProps {
+  task: Task;
+  trigger: ReactNode;
+}
+
+export function UpdateTaskDialog({ task, trigger }: UpdateTaskDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const updateTask = useUpdateTask(task._id);
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <IconButton label="Update this task">
-          <SquarePen />
-        </IconButton>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Update Task</DialogTitle>
+          <DialogTitle>Edit task</DialogTitle>
           <DialogDescription>
-            Change the description, due date or nature of the task.
+            Change the description, due date or type of the task.
           </DialogDescription>
         </DialogHeader>
         <TaskForm
           task={task}
-          submitLabel="Update Task"
-          pendingLabel="Updating..."
+          submitLabel="Save changes"
+          pendingLabel="Saving..."
           isPending={updateTask.isPending}
           onSubmit={(input) =>
             updateTask.mutate(input, { onSuccess: () => setIsOpen(false) })

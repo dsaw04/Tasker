@@ -1,5 +1,5 @@
 import type { UseMutationResult } from "@tanstack/react-query";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ConfirmDialogProps {
   trigger: ReactNode;
@@ -18,7 +19,7 @@ interface ConfirmDialogProps {
   description: ReactNode;
   confirmLabel: string;
   pendingLabel: string;
-  confirmClassName?: ComponentProps<typeof Button>["className"];
+  confirmClassName?: string;
   mutation: UseMutationResult<unknown, Error, void>;
 }
 
@@ -43,9 +44,15 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel
+            size="xl"
+            className="border-border-strong hover:bg-surface max-sm:h-12"
+          >
+            Cancel
+          </AlertDialogCancel>
           <Button
-            className={confirmClassName}
+            size="xl"
+            className={cn("max-sm:h-13", confirmClassName)}
             disabled={mutation.isPending}
             onClick={() =>
               mutation.mutate(undefined, { onSuccess: () => setIsOpen(false) })

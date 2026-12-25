@@ -1,29 +1,15 @@
-import { LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useLogout } from "@/features/auth/api";
+import { TaskerLogo } from "@/components/tasker-logo";
 import { StreakDisplay } from "@/features/streak/components/streak-display";
+import { LogoutButton, type LogoutButtonProps } from "./logout-button";
 
-export function PageHeader() {
-  const logout = useLogout();
-
+/** Top bar on phones and tablets; larger screens have the sidebar instead. */
+export function PageHeader(logoutProps: LogoutButtonProps) {
   return (
-    <header className="flex items-center justify-between">
-      <img
-        src="/assets/tasker-logo-black.svg"
-        alt="Tasker"
-        className="size-12"
-        draggable="false"
-      />
-      <div className="flex items-center gap-4">
+    <header className="flex h-16 flex-none items-center justify-between px-5 md:h-20 md:px-10">
+      <TaskerLogo />
+      <div className="flex items-center gap-2.5 md:gap-5">
         <StreakDisplay />
-        <Button
-          className="bg-red-500 hover:bg-red-600"
-          disabled={logout.isPending}
-          onClick={() => logout.mutate()}
-        >
-          Logout
-          <LogOut data-icon="inline-end" />
-        </Button>
+        <LogoutButton {...logoutProps} />
       </div>
     </header>
   );

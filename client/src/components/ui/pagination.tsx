@@ -11,7 +11,7 @@ function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
       role="navigation"
       aria-label="pagination"
       data-slot="pagination"
-      className={cn("mx-auto flex w-full justify-center", className)}
+      className={cn("w-full", className)}
       {...props}
     />
   )
@@ -24,7 +24,7 @@ function PaginationContent({
   return (
     <ul
       data-slot="pagination-content"
-      className={cn("flex items-center gap-0.5", className)}
+      className={cn("flex items-center justify-between", className)}
       {...props}
     />
   )
@@ -42,15 +42,19 @@ type PaginationLinkProps = {
 function PaginationLink({
   className,
   isActive,
-  size = "icon",
+  size = "icon-xl",
   ...props
 }: PaginationLinkProps) {
   return (
     <Button
       asChild
-      variant={isActive ? "outline" : "ghost"}
+      variant="ghost"
       size={size}
-      className={cn(className)}
+      className={cn(
+        "text-[15px] tabular-nums",
+        isActive ? "bg-muted" : "text-muted-foreground",
+        className
+      )}
     >
       <Link
         aria-current={isActive ? "page" : undefined}
@@ -70,12 +74,12 @@ function PaginationPrevious({
   return (
     <PaginationLink
       aria-label="Go to previous page"
-      size="default"
-      className={cn("pl-1.5!", className)}
+      size="xl"
+      className={cn("gap-1.5 px-3 text-foreground max-md:-ml-3", className)}
       {...props}
     >
-      <ChevronLeftIcon data-icon="inline-start" />
-      <span className="hidden sm:block">{text}</span>
+      <ChevronLeftIcon data-icon="inline-start" className="size-4.5" />
+      <span className="max-md:hidden">{text}</span>
     </PaginationLink>
   )
 }
@@ -88,12 +92,12 @@ function PaginationNext({
   return (
     <PaginationLink
       aria-label="Go to next page"
-      size="default"
-      className={cn("pr-1.5!", className)}
+      size="xl"
+      className={cn("gap-1.5 px-3 text-foreground md:-mr-3", className)}
       {...props}
     >
-      <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" />
+      <span className="max-md:hidden">{text}</span>
+      <ChevronRightIcon data-icon="inline-end" className="size-4.5" />
     </PaginationLink>
   )
 }
@@ -107,7 +111,7 @@ function PaginationEllipsis({
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "flex size-8 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
+        "flex size-11 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

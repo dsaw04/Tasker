@@ -77,7 +77,20 @@
 :root {
   /* Tasker brand */
   --forest-green: #344e41;
-  --highlight: #f77f00;
+  --highlight: #c2570c;
+  --primary-hover: #365546;
+  --surface: #f3f6f4;
+  --track: #e2e9e5;
+  --border-strong: #c9d2cc;
+  --overlay: rgb(18 32 25 / 0.5);
+
+  /* Task status badges */
+  --overdue: #fbe5e0;
+  --overdue-foreground: #9c2a16;
+  --to-do: #fbefd5;
+  --to-do-foreground: #744600;
+  --check-in: #e1ede6;
+  --check-in-foreground: #2c5441;
 
   /* shadcn/ui tokens */
   --radius: 0.625rem;
@@ -105,12 +118,40 @@
   --blending: hard-light;
 }
 
+/*
+ * Redesigned palette. The auth pages still use the tokens above, so it only
+ * applies while the tasks page is mounted. It is set on the root because
+ * dialogs, menus and toasts render outside the page.
+ */
+:root:has([data-theme="tasks"]) {
+  --foreground: #17211c;
+  --popover-foreground: #17211c;
+  --muted: #e6ece8;
+  --muted-foreground: #56635c;
+  --accent: #e6ece8;
+  --accent-foreground: #17211c;
+  --destructive: #b3311a;
+  --border: #e2e8e4;
+  --input: #86938b;
+}
+
 @theme inline {
   --font-sans: "Geist Variable", sans-serif;
   --font-heading: var(--font-sans);
 
   --color-forest-green: var(--forest-green);
   --color-highlight: var(--highlight);
+  --color-primary-hover: var(--primary-hover);
+  --color-surface: var(--surface);
+  --color-track: var(--track);
+  --color-border-strong: var(--border-strong);
+  --color-overlay: var(--overlay);
+  --color-overdue: var(--overdue);
+  --color-overdue-foreground: var(--overdue-foreground);
+  --color-to-do: var(--to-do);
+  --color-to-do-foreground: var(--to-do-foreground);
+  --color-check-in: var(--check-in);
+  --color-check-in-foreground: var(--check-in-foreground);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

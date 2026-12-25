@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   configure,
   render,
@@ -15,16 +16,11 @@ import { fakeApi } from "@/test/fake-api";
 import { createQueryClient } from "./query-client";
 import { createRoutes } from "./routes";
 
-// Draws to a canvas, which jsdom doesn't have.
-vi.mock("@/features/streak/components/streak-flame", () => ({
-  default: () => null,
-}));
-
 // Pages are lazy, so the first test also waits for their modules to load.
 configure({ asyncUtilTimeout: 4000 });
 
 beforeAll(() => {
-  // Missing from jsdom, but used by Radix, sonner and the carousel.
+  // Missing from jsdom, but used by Radix, sonner and Motion.
   class FakeObserver {
     observe() {}
     unobserve() {}
@@ -32,6 +28,7 @@ beforeAll(() => {
   }
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.stubGlobal("IntersectionObserver", FakeObserver);
+  Element.prototype.setPointerCapture = () => {};
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -41,7 +38,10 @@ beforeAll(() => {
   }));
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const makeTask = (description: string): Task => ({
   _id: description,
@@ -86,10 +86,11 @@ describe("routes", () => {
     expect(router.state.location.pathname).toBe("/login");
   });
 
-  it("refreshes the list and the streak after marking a task as done", async () => {
+  it("marks a ticked task as done once it can't be undone anymore", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
     let streak = 4;
-    fakeApi({
+    const api = fakeApi({
       "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
       "PUT /tasks/Walk the duck/mark-done": () => {
@@ -98,16 +99,72 @@ describe("routes", () => {
         return { status: 200 };
       },
     });
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderApp("/?q=walk");
 
     await screen.findByLabelText("Streak: 4");
     expect(screen.queryByText("Feed the duck")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Mark as done" }));
-    await user.click(await screen.findByRole("button", { name: "Mark Done" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Mark Walk the duck as done" })
+    );
 
     await screen.findByText("No matching tasks");
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(5000));
     await screen.findByLabelText("Streak: 5");
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1);
+  });
+
+  it("brings a ticked task back without telling the server", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Marking the task as done would be an unexpected request, and throw.
+    const api = fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp();
+
+    const name = "Mark Walk the duck as done";
+    await user.click(await screen.findByRole("checkbox", { name }));
+    await screen.findByText("No pending tasks!");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(
+      (await screen.findByRole("checkbox", { name })).ariaChecked
+    ).toBe("false");
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+  });
+
+  it("tells the server about ticked tasks before logging out", async () => {
+    let tasks = [makeTask("Walk the duck")];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/login")
+    );
+    const routes = api.calls.map(({ route }) => route);
+    const markDone = routes.indexOf("PUT /tasks/Walk the duck/mark-done");
+    expect(markDone).toBeGreaterThan(-1);
+    expect(routes.indexOf("DELETE /users/logout")).toBeGreaterThan(markDone);
   });
 
   it("prefills the update form and leaves an untouched date alone", async () => {
@@ -127,17 +184,18 @@ describe("routes", () => {
     renderApp();
 
     await user.click(
-      await screen.findByRole("button", { name: "Update this task" })
+      await screen.findByRole("button", { name: "Edit Walk the duck" })
     );
-    const dateInput = screen.getByLabelText<HTMLInputElement>("Date and Time");
-    expect(new Date(dateInput.value).toISOString()).toBe(
+    const day = screen.getByLabelText<HTMLInputElement>("Date").value;
+    const time = screen.getByLabelText<HTMLInputElement>("Time").value;
+    expect(new Date(`${day}T${time}`).toISOString()).toBe(
       "2099-01-01T09:00:00.000Z"
     );
 
-    const description = screen.getByLabelText("Task Description");
+    const description = screen.getByLabelText("Task description");
     await user.clear(description);
     await user.type(description, "Walk both ducks");
-    await user.click(screen.getByRole("button", { name: "Update Task" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(updates).toEqual([

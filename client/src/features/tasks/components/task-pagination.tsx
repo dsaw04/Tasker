@@ -37,30 +37,40 @@ export function TaskPagination({
   const visiblePages = getVisiblePages(page, pageCount);
 
   return (
-    <Pagination>
-      <PaginationContent>
+    <Pagination className="w-auto flex-none">
+      <PaginationContent className="md:gap-1">
         <PaginationItem>
           <PaginationPrevious
             to={getPageLink(Math.max(page - 1, 1))}
             {...disabledLinkProps(page === 1)}
           />
         </PaginationItem>
-        {visiblePages.flatMap((number, index) => [
-          index > 0 && number - visiblePages[index - 1] > 1 && (
-            <PaginationItem key={`gap-${number}`}>
-              <PaginationEllipsis />
-            </PaginationItem>
-          ),
-          <PaginationItem key={number}>
-            <PaginationLink
-              to={getPageLink(number)}
-              isActive={number === page}
-              aria-label={`Page ${number}`}
-            >
-              {number}
-            </PaginationLink>
-          </PaginationItem>,
-        ])}
+        <PaginationItem>
+          {/* Phones don't have the room for a button per page. */}
+          <span className="text-[15px] whitespace-nowrap tabular-nums md:hidden">
+            <span className="sr-only">Page </span>
+            {page}
+            <span className="text-muted-foreground"> / {pageCount}</span>
+          </span>
+          <ul className="hidden gap-1 md:flex">
+            {visiblePages.flatMap((number, index) => [
+              index > 0 && number - visiblePages[index - 1] > 1 && (
+                <PaginationItem key={`gap-${number}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
+              ),
+              <PaginationItem key={number}>
+                <PaginationLink
+                  to={getPageLink(number)}
+                  isActive={number === page}
+                  aria-label={`Page ${number}`}
+                >
+                  {number}
+                </PaginationLink>
+              </PaginationItem>,
+            ])}
+          </ul>
+        </PaginationItem>
         <PaginationItem>
           <PaginationNext
             to={getPageLink(Math.min(page + 1, pageCount))}

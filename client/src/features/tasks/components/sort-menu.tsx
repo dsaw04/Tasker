@@ -18,11 +18,16 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Sort tasks">
-          <ChevronDown />
+        <Button
+          variant="ghost"
+          size="icon-xl"
+          aria-label="Sort tasks"
+          className="[&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180"
+        >
+          <ChevronDown className="size-5.5" strokeWidth={1.75} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
+      <DropdownMenuContent className="w-48 rounded-xl p-1.5">
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(option) => onChange(option as SortOption)}
@@ -31,7 +36,7 @@ export function SortMenu({ value, onChange }: SortMenuProps) {
             <DropdownMenuRadioItem
               key={option}
               value={option}
-              className="capitalize"
+              className="h-10 rounded-lg px-3 text-[15px] capitalize"
             >
               {option}
             </DropdownMenuRadioItem>

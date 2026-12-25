@@ -9,7 +9,11 @@ export const SORT_OPTIONS = [
 
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
-export const TASKS_PER_PAGE = 4;
+export const PAGE_SIZES = [10, 15, 20] as const;
+
+export type PageSize = (typeof PAGE_SIZES)[number];
+
+export const DEFAULT_PAGE_SIZE: PageSize = 15;
 
 export interface TaskFilters {
   search: string;
@@ -35,7 +39,8 @@ const comparators: Record<SortOption, (a: Task, b: Task) => number> = {
 export const getTaskView = (
   tasks: Task[],
   filters: TaskFilters,
-  now: number
+  now: number,
+  pageSize: PageSize = DEFAULT_PAGE_SIZE
 ) => {
   const search = filters.search.trim().toLowerCase();
 
@@ -51,12 +56,12 @@ export const getTaskView = (
     }))
     .sort(comparators[filters.sort]);
 
-  const pageCount = Math.max(1, Math.ceil(matches.length / TASKS_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
   // The list can shrink underneath the page the user is on.
   const page = Math.min(filters.page, pageCount);
 
   return {
-    tasks: matches.slice((page - 1) * TASKS_PER_PAGE, page * TASKS_PER_PAGE),
+    tasks: matches.slice((page - 1) * pageSize, page * pageSize),
     page,
     pageCount,
   };

@@ -1,0 +1,79 @@
+import { useEffect, useId, useRef } from "react";
+import { toast } from "sonner";
+import { useMarkTaskDone } from "../api";
+import type { Task } from "../types";
+
+/** Long enough to see the task being struck through. */
+const HIDE_DELAY_MS = 550;
+const UNDO_DELAY_MS = 5000;
+
+interface TaskCompletionProps {
+  task: Task;
+  /** Skips the rest of the undo time. */
+  isUrgent: boolean;
+  /** Called when the task should leave the list. */
+  onHide: (taskId: string) => void;
+  /** Called once the task has been undone, or marked as done on the server. */
+  onSettled: (taskId: string) => void;
+}
+
+/** Offers to undo a ticked task, then marks it as done. Renders only a toast. */
+export function TaskCompletion({
+  task,
+  isUrgent,
+  onHide,
+  onSettled,
+}: TaskCompletionProps) {
+  const { _id: taskId, description } = task;
+  const { mutate } = useMarkTaskDone(taskId);
+  const isCommitted = useRef(false);
+  // Fixed, or a toast dismissed and shown again by StrictMode would appear twice.
+  const toastId = useId();
+
+  useEffect(() => {
+    const commit = () => {
+      if (isCommitted.current) return;
+      isCommitted.current = true;
+      onHide(taskId);
+      mutate(undefined, { onSettled: () => onSettled(taskId) });
+    };
+
+    if (isUrgent) {
+      commit();
+      return;
+    }
+
+    toast(`Completing “${description}”`, {
+      id: toastId,
+      // Closed below, together with the timer that decides when it's too late.
+      duration: Infinity,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (!isCommitted.current) onSettled(taskId);
+        },
+      },
+    });
+    const commitAndClose = () => {
+      toast.dismiss(toastId);
+      commit();
+    };
+
+    // Closing the tab would lose the tick, and this is the last reliable event.
+    const commitWhenHidden = () => {
+      if (document.visibilityState === "hidden") commitAndClose();
+    };
+    document.addEventListener("visibilitychange", commitWhenHidden);
+    const hideTimer = setTimeout(() => onHide(taskId), HIDE_DELAY_MS);
+    const commitTimer = setTimeout(commitAndClose, UNDO_DELAY_MS);
+
+    return () => {
+      document.removeEventListener("visibilitychange", commitWhenHidden);
+      clearTimeout(hideTimer);
+      clearTimeout(commitTimer);
+      toast.dismiss(toastId);
+    };
+  }, [taskId, toastId, description, isUrgent, mutate, onHide, onSettled]);
+
+  return null;
+}
