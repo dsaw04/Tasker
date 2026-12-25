@@ -18,6 +18,7 @@ import { createRoutes } from "@/app/routes";
 import { ThemeProvider } from "@/features/theme/theme-provider";
 import { makeAccount } from "@/test/fake-account";
 import { fakeApi } from "@/test/fake-api";
+import type { CalendarConnection } from "@/features/calendar/types";
 import type { Account } from "./api";
 import type { PastTask } from "./past-tasks";
 import { getDeviceTimeZone } from "./time-zones";
@@ -35,6 +36,7 @@ beforeAll(() => {
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   Element.prototype.setPointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal("scrollTo", () => {});
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -59,7 +61,12 @@ const makePastTask = (
 /** A server that remembers what it is told. */
 const openSettings = (
   changes: Partial<Account> = {},
-  { path = "/settings", pastTasks = [] as PastTask[], failsToSave = false } = {}
+  {
+    path = "/settings",
+    pastTasks = [] as PastTask[],
+    failsToSave = false,
+    calendar = { state: "off" } as CalendarConnection,
+  } = {}
 ) => {
   let account = makeAccount(changes);
   const bodies: Record<string, unknown[]> = {};
@@ -76,6 +83,15 @@ const openSettings = (
     "GET /tasks": () => ({ status: 200, data: { data: [] } }),
     "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
     "GET /users/me": () => ({ status: 200, data: { user: account } }),
+    "GET /calendar": () => ({ status: 200, data: { calendar } }),
+    "POST /calendar/connect": () => ({ status: 200, data: { url: "#google" } }),
+    "PATCH /calendar": save("syncing", ({ isSyncing }: { isSyncing: boolean }) => {
+      calendar = { ...calendar, isSyncing } as CalendarConnection;
+    }),
+    "DELETE /calendar": () => {
+      calendar = { state: "off" };
+      return { status: 200 };
+    },
     "GET /past-tasks": () => ({ status: 200, data: { data: pastTasks } }),
     "PATCH /users/me": save("name", ({ name }: { name: string }) => {
       account = { ...account, name };
@@ -271,6 +287,71 @@ describe("password", () => {
 
     await screen.findByRole("button", { name: "Change password" });
     expect(bodies.password).toEqual([{ password: "Another2@" }]);
+  });
+});
+
+describe("Google Calendar", () => {
+  const connected: CalendarConnection = {
+    state: "on",
+    email: "dana@gmail.com",
+    isSyncing: true,
+    lastSyncedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+  };
+
+  it("leaves for Google's page to connect", async () => {
+    const { api, user } = openSettings();
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await screen.findByText("Finish signing in with Google.");
+    expect(api.count("POST /calendar/connect")).toBe(1);
+    await waitFor(() => expect(window.location.hash).toBe("#google"));
+    window.location.hash = "";
+  });
+
+  it("asks to try again when access was denied", async () => {
+    openSettings({}, { path: "/settings?calendar=denied" });
+    await screen.findByText("Tasker needs calendar access");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("says so once connected, and only once", async () => {
+    const { router } = openSettings(
+      {},
+      { path: "/settings?calendar=connected#google-calendar", calendar: connected }
+    );
+    await screen.findByText("Google Calendar connected");
+    await screen.findByText("Last synced 2 minutes ago");
+    await waitFor(() =>
+      expect(router.state.location).toMatchObject({
+        search: "",
+        hash: "#google-calendar",
+      })
+    );
+  });
+
+  it("turns syncing off, and disconnects", async () => {
+    const { bodies, user } = openSettings({}, { calendar: connected });
+    await user.click(
+      await screen.findByRole("switch", { name: "Sync with Google Calendar" })
+    );
+    await screen.findByText("Sync is turned off");
+    expect(bodies.syncing).toEqual([{ isSyncing: false }]);
+
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Disconnect" }));
+    await screen.findByText("Not connected");
+  });
+
+  it("offers to reconnect once the access has expired", async () => {
+    openSettings({}, { calendar: { ...connected, state: "expired" } });
+    await screen.findByRole("button", { name: "Reconnect" });
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
+  });
+
+  it("isn't there for guests", async () => {
+    openSettings({ role: "guest" });
+    await screen.findByText("Not available for guests");
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 });
 

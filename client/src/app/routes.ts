@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect, type RouteObject } from "react-router";
 import { RequireVerificationState } from "@/features/auth/components/require-verification-state";
+import { connectionQuery } from "@/features/calendar/api";
 import { accountQuery } from "@/features/settings/api";
 import { pastTasksQuery } from "@/features/settings/past-tasks";
 import { tasksQuery } from "@/features/tasks/api";
@@ -55,6 +56,13 @@ export const createRoutes = (queryClient: QueryClient): RouteObject[] => [
             children: [
               {
                 path: "/settings",
+                // Never fails: the other settings work without it.
+                loader: async () => {
+                  await queryClient.prefetchQuery(connectionQuery);
+                  return null;
+                },
+                // Loaded once, as the query itself keeps it up to date.
+                shouldRevalidate: () => false,
                 lazy: page(() => import("@/features/settings/settings-page")),
               },
               {

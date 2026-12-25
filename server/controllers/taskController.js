@@ -6,6 +6,7 @@ import {
   isDuplicateTask,
   isTodayOrFuture,
 } from "../utils/taskUtils.js";
+import { syncBeforeReading } from "../google/taskSync.js";
 import { closeTask } from "../utils/pastTaskUtils.js";
 
 //Create a new task for a given user. Ensures the task is a valid task for the future.
@@ -60,6 +61,8 @@ export const create = async (req, res) => {
 //Fetch all of a given user's tasks.
 export const getAllTasks = async (req, res) => {
   try {
+    // First, as a task can have been moved to a later time in Google.
+    await syncBeforeReading(req.user);
     await handleOverdueTasks(req.user);
     const tasks = await Task.find({ user: req.user });
 
@@ -128,7 +131,7 @@ export const searchTasks = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    const { description, date, status } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -146,11 +149,26 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    if (updates.date && new Date(updates.date) > new Date()) {
+    if (date && new Date(date) > new Date()) {
       task.isOverdue = false;
     }
 
-    Object.assign(task, updates);
+    // Only these, as the other fields are not up to the client.
+    task.set({
+      ...(description !== undefined && { description }),
+      ...(date !== undefined && { date }),
+      ...(status !== undefined && { status }),
+    });
+    if (
+      task.googleEvent &&
+      (task.isModified("description") || task.isModified("date"))
+    ) {
+      // The next sync would undo it.
+      return res.status(403).json({
+        success: false,
+        message: "Change this task in Google Calendar instead.",
+      });
+    }
     await task.save();
 
     res.status(200).json({

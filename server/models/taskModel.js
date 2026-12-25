@@ -1,5 +1,14 @@
 import mongoose from "mongoose";
 
+const googleEventSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    calendarId: { type: String, required: true },
+    link: String,
+  },
+  { _id: false }
+);
+
 const taskSchema = new mongoose.Schema(
   {
     description: {
@@ -30,6 +39,11 @@ const taskSchema = new mongoose.Schema(
     isCountedInStreak: {
       type: Boolean,
       default: false,
+    },
+    // The Google Calendar event that the task was made from, and follows.
+    googleEvent: {
+      type: googleEventSchema,
+      default: null,
     },
   },
   {

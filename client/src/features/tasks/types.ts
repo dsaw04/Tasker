@@ -14,6 +14,11 @@ export interface Task {
   date: string;
   status: TaskStatus;
   isOverdue: boolean;
+  /**
+   * The Google Calendar event that the task was made from. Its description and
+   * date can only be changed there, and its date is when the event ends.
+   */
+  googleEvent?: { link: string } | null;
 }
 
 export type TaskInput = Pick<Task, "description" | "date" | "status">;

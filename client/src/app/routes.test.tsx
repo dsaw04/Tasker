@@ -441,6 +441,25 @@ describe("routes", () => {
     ).toBe("Walk");
   });
 
+  it.each([
+    ["starts a new task on the selected day", "2099-03-04", "2099-03-04T09:00"],
+    ["starts a new task now when the selected day is over", "2020-03-04", null],
+  ])("%s", async (_name, day, expected) => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp(`/?date=${day}`);
+
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    const getValue = (label: string) =>
+      screen.getByLabelText<HTMLInputElement>(label).value;
+    const date = `${getValue("Date")}T${getValue("Time")}`;
+    if (expected) expect(date).toBe(expected);
+    else expect(Math.abs(Date.parse(date) - Date.now())).toBeLessThan(120_000);
+  });
+
   it("can undo a tick while the form is open", async () => {
     const api = fakeApi({
       "GET /tasks": () => ({
@@ -485,5 +504,32 @@ describe("routes", () => {
 
     await screen.findByText(/Can't reach the server/);
     await dialog.findByRole("button", { name: "Save changes" });
+  });
+});
+
+describe("tasks from Google Calendar", () => {
+  it("can be ticked and deleted, but are edited in Google", async () => {
+    const link = "https://calendar.google.com/e1";
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [{ ...makeTask("Dentist"), googleEvent: { link } }] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByAltText("From Google Calendar");
+    expect(screen.getByLabelText("Mark Dentist as done")).toBeTruthy();
+    expect(screen.queryByLabelText("Edit Dentist")).toBeNull();
+    expect(
+      screen
+        .getByLabelText("Edit Dentist in Google Calendar")
+        .getAttribute("href")
+    ).toBe(link);
+
+    await user.click(screen.getByLabelText("Delete Dentist"));
+    await screen.findByText(/Its event stays in Google Calendar/);
   });
 });

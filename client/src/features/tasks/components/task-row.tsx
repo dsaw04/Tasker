@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import { IconButton } from "@/components/icon-button";
 import { Badge } from "@/components/ui/badge";
@@ -96,24 +96,46 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
             >
               {format(date, "h:mm aaa")}
             </time>
+            {task.googleEvent && (
+              <img
+                src="/assets/google-color.svg"
+                alt="From Google Calendar"
+                title="From Google Calendar"
+                className="size-4 flex-none"
+              />
+            )}
           </div>
         </div>
 
         <div className="-mr-3 flex flex-none text-muted-foreground md:mr-0">
-          <UpdateTaskDialog
-            task={task}
-            trigger={
-              <IconButton
-                variant="ghost"
-                size="icon-xl"
-                label={`Edit ${task.description}`}
-                tooltip="Edit"
-                disabled={isDone}
-              >
-                <Pencil className="size-4.5" strokeWidth={1.75} />
-              </IconButton>
-            }
-          />
+          {task.googleEvent ? (
+            <IconButton
+              asChild
+              variant="ghost"
+              size="icon-xl"
+              label={`Edit ${task.description} in Google Calendar`}
+              tooltip="Edit in Google Calendar"
+            >
+              <a href={task.googleEvent.link} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-4.5" strokeWidth={1.75} />
+              </a>
+            </IconButton>
+          ) : (
+            <UpdateTaskDialog
+              task={task}
+              trigger={
+                <IconButton
+                  variant="ghost"
+                  size="icon-xl"
+                  label={`Edit ${task.description}`}
+                  tooltip="Edit"
+                  disabled={isDone}
+                >
+                  <Pencil className="size-4.5" strokeWidth={1.75} />
+                </IconButton>
+              }
+            />
+          )}
           <ConfirmDialog
             mutation={deleteTask}
             title="Delete task"
@@ -124,6 +146,7 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
                 </strong>{" "}
                 will move to your deleted tasks. You can restore it from the
                 settings.
+                {task.googleEvent && " Its event stays in Google Calendar."}
               </>
             }
             confirmLabel="Delete"

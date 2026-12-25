@@ -1,6 +1,8 @@
 import bcrypt from "bcrypt";
 import { matchedData } from "express-validator";
 import { redisClient } from "../config/redisClient.js";
+import { disconnect } from "../google/connection.js";
+import ClosedEvent from "../models/closedEventModel.js";
 import PastTask from "../models/pastTaskModel.js";
 import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
@@ -123,9 +125,11 @@ export const deleteAccount = async (req, res) => {
     const { account } = req;
     const owned = { user: account._id };
 
+    await disconnect(account._id);
     await Promise.all([
       Task.deleteMany(owned),
       PastTask.deleteMany(owned),
+      ClosedEvent.deleteMany(owned),
       UserMetrics.deleteMany(owned),
     ]);
     // Last, so that the user can log in and try again if something failed.

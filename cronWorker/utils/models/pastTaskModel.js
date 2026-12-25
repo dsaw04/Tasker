@@ -1,5 +1,14 @@
 import mongoose from "mongoose";
 
+const googleEventSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    calendarId: { type: String, required: true },
+    link: String,
+  },
+  { _id: false }
+);
+
 /**
  * A completed or deleted task. It keeps the _id it had as a task, and lives in
  * its own collection so that anything reading tasks only sees open ones.
@@ -35,6 +44,11 @@ const pastTaskSchema = new mongoose.Schema({
   isCountedInStreak: {
     type: Boolean,
     default: false,
+  },
+  // The Google Calendar event that the task was made from, and follows.
+  googleEvent: {
+    type: googleEventSchema,
+    default: null,
   },
   // Null means that it is kept until the user deletes it.
   expiresAt: {

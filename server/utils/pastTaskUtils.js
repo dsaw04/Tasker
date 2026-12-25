@@ -1,3 +1,4 @@
+import ClosedEvent from "../models/closedEventModel.js";
 import PastTask from "../models/pastTaskModel.js";
 import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
@@ -11,6 +12,19 @@ const RETENTION_MS = {
   month: 30 * DAY_MS,
   quarter: 90 * DAY_MS,
   never: null,
+};
+
+/** How long after its deadline an event can't become a task again. */
+const CLOSED_EVENT_MS = 90 * DAY_MS;
+
+const rememberClosedEvent = async ({ user, date, googleEvent }) => {
+  if (!googleEvent) return;
+  const lastMoment = Math.max(date.getTime(), Date.now());
+  await ClosedEvent.updateOne(
+    { user, eventId: googleEvent.id },
+    { expiresAt: new Date(lastMoment + CLOSED_EVENT_MS) },
+    { upsert: true }
+  );
 };
 
 /**
@@ -41,6 +55,7 @@ export const closeTask = async (task, outcome) => {
         outcome,
         closedAt,
         isCountedInStreak: earnsPoint || task.isCountedInStreak,
+        googleEvent: task.googleEvent,
         expiresAt:
           retentionMs === null
             ? null
@@ -50,11 +65,36 @@ export const closeTask = async (task, outcome) => {
     { upsert: true }
   );
 
+  await rememberClosedEvent(task);
+
   const { deletedCount } = await Task.deleteOne({ _id: task._id });
   if (deletedCount === 0) return false;
 
   if (earnsPoint) await incrementUserStreak(task.user);
   return true;
+};
+
+/**
+ * Puts a past task back in the list. Throws a duplicate key error if there is
+ * the same task at the same time.
+ */
+export const restoreTask = async (pastTask) => {
+  const { _id, description, date, status, user, googleEvent } = pastTask;
+  await Task.create({
+    _id,
+    description,
+    date,
+    status,
+    user,
+    // Or the next fetch would see it as newly overdue and reset the streak.
+    isOverdue: date < new Date(),
+    isCountedInStreak: pastTask.isCountedInStreak,
+    googleEvent,
+  });
+  if (googleEvent) {
+    await ClosedEvent.deleteOne({ user, eventId: googleEvent.id });
+  }
+  await pastTask.deleteOne();
 };
 
 /**

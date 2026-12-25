@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { joinDateTime, toDayKey, toTimeInputValue } from "@/lib/dates";
+import { getInitialDay } from "../calendar-days";
 import { createTaskFormSchema } from "../schemas";
 import {
   TASK_STATUS_LABELS,
@@ -32,9 +33,20 @@ const LABEL_CLASS = "text-[15px]/6 font-medium";
 const INPUT_CLASS =
   "h-12 rounded-[10px] px-3.5 text-base transition-shadow focus-visible:ring-4 focus-visible:ring-primary/20 focus-visible:inset-ring-1 focus-visible:inset-ring-primary md:text-base";
 
+const DEFAULT_TIME = "09:00";
+
+/** Right now, or the morning of the selected day if that is still to come. */
+const getNewTaskDate = (selectedDay: string | null) => {
+  const soon = addMinutes(new Date(), 1);
+  const day = toDayKey(getInitialDay(selectedDay));
+  return day > toDayKey(soon) ? joinDateTime(day, DEFAULT_TIME) : soon;
+};
+
 interface TaskFormProps {
   /** The task being edited; omit it to create a new one. */
   task?: Task;
+  /** The day that a new task starts out with, as `yyyy-MM-dd`. */
+  selectedDay?: string | null;
   submitLabel: string;
   pendingLabel: string;
   isPending: boolean;
@@ -43,6 +55,7 @@ interface TaskFormProps {
 
 export function TaskForm({
   task,
+  selectedDay = null,
   submitLabel,
   pendingLabel,
   isPending,
@@ -50,7 +63,7 @@ export function TaskForm({
 }: TaskFormProps) {
   // Fixed when the form opens, so a background refetch can't change it mid-edit.
   const [initial] = useState(() => {
-    const date = task?.date ?? addMinutes(new Date(), 1);
+    const date = task?.date ?? getNewTaskDate(selectedDay);
     return { task, day: toDayKey(date), time: toTimeInputValue(date) };
   });
   const initialDate = joinDateTime(initial.day, initial.time);

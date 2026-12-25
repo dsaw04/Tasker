@@ -14,6 +14,11 @@ type Handler = (
   config: InternalAxiosRequestConfig
 ) => Reply | Promise<Reply>;
 
+/** For everything that isn't about Google Calendar. */
+const WITHOUT_CALENDAR: Record<string, Handler> = {
+  "GET /calendar": () => ({ status: 200, data: { calendar: { state: "off" } } }),
+};
+
 /**
  * Replaces the network under `apiClient`, keeping its interceptors in play.
  * Handlers are keyed by method and path, e.g. `GET /tasks`.
@@ -25,7 +30,7 @@ export const fakeApi = (handlers: Record<string, Handler>) => {
     const route = `${config.method?.toUpperCase()} ${config.url}`;
     calls.push({ route, config });
 
-    const handler = handlers[route];
+    const handler = { ...WITHOUT_CALENDAR, ...handlers }[route];
     if (!handler) throw new Error(`Unexpected request: ${route}`);
 
     const reply = await handler(config);

@@ -103,7 +103,7 @@ export default function TasksPage() {
   );
 
   return (
-    <CreateTaskDialog>
+    <CreateTaskDialog selectedDay={filters.date}>
       <AppShell className="h-dvh">
         {hasSidebar ? (
           <TaskSidebar logoutProps={logoutProps} {...dayFilter} />

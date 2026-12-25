@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import PastTask from "../models/pastTaskModel.js";
-import Task from "../models/taskModel.js";
-import { pastTasksOf } from "../utils/pastTaskUtils.js";
+import { pastTasksOf, restoreTask } from "../utils/pastTaskUtils.js";
 import { isDuplicateTask } from "../utils/taskUtils.js";
 
 const DUPLICATE_KEY = 11000;
@@ -60,22 +59,12 @@ export const restorePastTask = async (req, res) => {
     });
     if (!pastTask) return sendNotFound(res);
 
-    const { description, date, status, isCountedInStreak } = pastTask;
+    const { description, date } = pastTask;
     if (await isDuplicateTask(req.user, description, date)) {
       return sendDuplicate();
     }
 
-    await Task.create({
-      _id: pastTask._id,
-      description,
-      date,
-      status,
-      user: req.user,
-      // Or the next fetch would see it as newly overdue and reset the streak.
-      isOverdue: date < new Date(),
-      isCountedInStreak,
-    });
-    await pastTask.deleteOne();
+    await restoreTask(pastTask);
 
     res
       .status(200)

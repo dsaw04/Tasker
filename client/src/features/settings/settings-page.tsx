@@ -5,7 +5,6 @@ import { NotificationsSection } from "./components/notifications-section";
 import { ProfileSection } from "./components/profile-section";
 import { SettingsHeading } from "./components/settings-heading";
 import { TasksSection } from "./components/tasks-section";
-import { SHOWS_PREVIEWS } from "./previews";
 
 export default function SettingsPage() {
   return (
@@ -21,7 +20,7 @@ export default function SettingsPage() {
       <AppearanceSection />
       <TasksSection />
       <NotificationsSection />
-      {SHOWS_PREVIEWS && <CalendarSection />}
+      <CalendarSection />
       <AccountSection />
     </>
   );
