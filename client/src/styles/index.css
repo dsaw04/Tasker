@@ -79,6 +79,8 @@
   --brand: #1d3a2c;
   --brand-muted: #a9c2b4;
   --brand-leaf: #8fae9c;
+  --brand-empty: #2a4b3b;
+  --brand-orange: #f07f26;
   --highlight: #c2570c;
   --primary-hover: #365546;
   --surface: #f3f6f4;
@@ -122,6 +124,7 @@
   color-scheme: dark;
 
   --brand: #1a3428;
+  --brand-empty: #264536;
   --highlight: #f0883a;
   --primary-hover: #a9d0b9;
   --surface: #161d19;
@@ -163,7 +166,7 @@
 
   --color-brand: var(--brand);
   --color-brand-muted: var(--brand-muted);
-  --color-brand-leaf: var(--brand-leaf);
+  --color-brand-orange: var(--brand-orange);
   --color-highlight: var(--highlight);
   --color-primary-hover: var(--primary-hover);
   --color-surface: var(--surface);

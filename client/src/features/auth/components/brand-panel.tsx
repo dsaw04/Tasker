@@ -1,14 +1,19 @@
-import { motion, useReducedMotion } from "motion/react";
 import { TaskerLogo } from "@/components/tasker-logo";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { LivingCalendar } from "./living-calendar";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** The green side of the auth pages. Phones only show the logo instead. */
 export function BrandPanel() {
-  const isMotionReduced = useReducedMotion();
+  const isPhone = !useMediaQuery("(min-width: 48rem)");
+  const weekCount = useMediaQuery("(min-width: 80rem)") ? 5 : 7;
+  const isMotionReduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+
+  if (isPhone) return null;
 
   return (
-    <aside className="sticky top-0 hidden h-svh w-96 flex-none flex-col justify-between overflow-hidden bg-brand px-11 py-12 text-white md:flex xl:w-160 xl:px-15 xl:py-14">
+    <aside className="sticky top-0 flex h-svh w-96 flex-none flex-col justify-between overflow-hidden bg-brand px-11 py-12 text-white xl:w-160 xl:px-15 xl:py-14">
       <TaskerLogo variant="brand" />
       {/* Gets smaller on short screens, to leave room for the text around it. */}
       <div
@@ -20,23 +25,16 @@ export function BrandPanel() {
             <span key={index}>{weekday}</span>
           ))}
         </div>
-        {/* The weeks fill in from top to bottom. */}
-        <motion.picture
-          initial={isMotionReduced ? false : { clipPath: "inset(0 0 100% 0)" }}
-          animate={{ clipPath: "inset(0 0 0% 0)" }}
-          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <source
-            media="(min-width: 80rem)"
-            srcSet="/assets/tasker-calendar-5-weeks.svg"
-          />
+        {isMotionReduced ? (
           <img
-            src="/assets/tasker-calendar-7-weeks.svg"
+            src={`/assets/tasker-calendar-${weekCount}-weeks.svg`}
             alt=""
             draggable="false"
             className="w-full"
           />
-        </motion.picture>
+        ) : (
+          <LivingCalendar key={weekCount} weekCount={weekCount} />
+        )}
       </div>
       <p className="text-[44px]/[1.02] font-semibold tracking-[-0.04em] xl:text-[56px]/[1.02]">
         Sort out
