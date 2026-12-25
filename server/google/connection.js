@@ -32,6 +32,7 @@ export const connect = async (userId, { accessToken, refreshToken }) => {
         refreshToken: encryptToken(refreshToken),
         isSyncing: true,
         lastSyncedAt: null,
+        ...(previous?.email !== email && { calendars: [] }),
       },
       { upsert: true, new: true }
     );
@@ -63,3 +64,26 @@ export const disconnect = (userId) =>
     }
     await revokeToken(refreshToken);
   });
+
+/**
+ * Chooses whether the events of a calendar are tasks.
+ * @returns {Boolean} - False if the user has no such calendar.
+ */
+export const setCalendarShown = async (userId, calendarId, isShown) => {
+  // Or a sync that is still busy could go on with the previous choice.
+  const isFound = await whenSyncIsIdle(userId, async () => {
+    const { matchedCount } = await GoogleConnection.updateOne(
+      { user: userId, "calendars.id": calendarId },
+      { "calendars.$.isShown": isShown }
+    );
+    if (matchedCount > 0 && !isShown) {
+      await Task.deleteMany({
+        user: userId,
+        "googleEvent.calendarId": calendarId,
+      });
+    }
+    return matchedCount > 0;
+  });
+  if (isFound) void syncTasks(userId);
+  return isFound;
+};

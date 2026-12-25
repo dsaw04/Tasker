@@ -18,7 +18,10 @@ import { createRoutes } from "@/app/routes";
 import { ThemeProvider } from "@/features/theme/theme-provider";
 import { makeAccount } from "@/test/fake-account";
 import { fakeApi } from "@/test/fake-api";
-import type { CalendarConnection } from "@/features/calendar/types";
+import type {
+  CalendarConnection,
+  GoogleCalendar,
+} from "@/features/calendar/types";
 import type { Account } from "./api";
 import type { PastTask } from "./past-tasks";
 import { getDeviceTimeZone } from "./time-zones";
@@ -87,6 +90,15 @@ const openSettings = (
     "POST /calendar/connect": () => ({ status: 200, data: { url: "#google" } }),
     "PATCH /calendar": save("syncing", ({ isSyncing }: { isSyncing: boolean }) => {
       calendar = { ...calendar, isSyncing } as CalendarConnection;
+    }),
+    "PATCH /calendar/calendars": save("choice", (choice: GoogleCalendar) => {
+      if (calendar.state === "off") return;
+      calendar = {
+        ...calendar,
+        calendars: calendar.calendars.map((item) =>
+          item.id === choice.id ? { ...item, ...choice } : item
+        ),
+      };
     }),
     "DELETE /calendar": () => {
       calendar = { state: "off" };
@@ -296,6 +308,10 @@ describe("Google Calendar", () => {
     email: "dana@gmail.com",
     isSyncing: true,
     lastSyncedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+    calendars: [
+      { id: "a", name: "Personal", isShown: true },
+      { id: "b", name: "Birthdays", isShown: false },
+    ],
   };
 
   it("leaves for Google's page to connect", async () => {
@@ -340,6 +356,22 @@ describe("Google Calendar", () => {
     const dialog = within(await screen.findByRole("alertdialog"));
     await user.click(dialog.getByRole("button", { name: "Disconnect" }));
     await screen.findByText("Not connected");
+  });
+
+  it("chooses which calendars to show", async () => {
+    const { bodies, user } = openSettings({}, { calendar: connected });
+    const getBox = (name: string) => screen.findByRole("checkbox", { name });
+    expect((await getBox("Personal")).ariaChecked).toBe("true");
+    await user.click(await getBox("Personal"));
+    await user.click(await getBox("Birthdays"));
+    await waitFor(() =>
+      expect(bodies.choice).toEqual([
+        { id: "a", isShown: false },
+        { id: "b", isShown: true },
+      ])
+    );
+    expect((await getBox("Personal")).ariaChecked).toBe("false");
+    expect((await getBox("Birthdays")).ariaChecked).toBe("true");
   });
 
   it("offers to reconnect once the access has expired", async () => {

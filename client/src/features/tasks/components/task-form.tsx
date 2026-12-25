@@ -14,7 +14,9 @@ import {
   FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { joinDateTime, toDayKey, toTimeInputValue } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { getInitialDay } from "../calendar-days";
 import { createTaskFormSchema } from "../schemas";
 import {
@@ -29,9 +31,13 @@ const STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
   label: TASK_STATUS_LABELS[status],
 }));
 
+/** For focusing the notes when the form opens for them. */
+export const NOTES_ID = "task-notes";
+
 const LABEL_CLASS = "text-[15px]/6 font-medium";
-const INPUT_CLASS =
-  "h-12 rounded-[10px] px-3.5 text-base transition-shadow focus-visible:ring-4 focus-visible:ring-primary/20 focus-visible:inset-ring-1 focus-visible:inset-ring-primary md:text-base";
+const INPUT_CLASS = "h-12";
+const BOX_CLASS =
+  "rounded-[10px] px-3.5 text-base transition-shadow focus-visible:ring-4 focus-visible:ring-primary/20 focus-visible:inset-ring-1 focus-visible:inset-ring-primary md:text-base";
 
 const DEFAULT_TIME = "09:00";
 
@@ -71,6 +77,7 @@ export function TaskForm({
     resolver: zodResolver(createTaskFormSchema(task && initialDate)),
     defaultValues: {
       description: initial.task?.description ?? "",
+      notes: initial.task?.notes ?? "",
       day: initial.day,
       time: initial.time,
       status: initial.task?.status ?? "to-do",
@@ -99,12 +106,32 @@ export function TaskForm({
             Task description
           </FieldLabel>
           <Input
-            className={INPUT_CLASS}
+            className={cn(BOX_CLASS, INPUT_CLASS)}
             id="task-description"
             aria-invalid={Boolean(errors.description)}
             {...register("description")}
           />
           <FieldError errors={[errors.description]} />
+        </Field>
+
+        <Field data-invalid={Boolean(errors.notes)} className="gap-1.5">
+          <FieldLabel htmlFor={NOTES_ID} className={cn(LABEL_CLASS, "gap-1")}>
+            Notes{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional)
+            </span>
+          </FieldLabel>
+          <Textarea
+            className={cn(
+              BOX_CLASS,
+              "max-h-54 min-h-18 resize-none py-2.75 leading-6 max-sm:max-h-42"
+            )}
+            id={NOTES_ID}
+            placeholder="Add details, links or a list"
+            aria-invalid={Boolean(errors.notes)}
+            {...register("notes")}
+          />
+          <FieldError errors={[errors.notes]} />
         </Field>
 
         <div className="grid grid-cols-[1.2fr_1fr] items-start gap-3 sm:grid-cols-[1.3fr_1fr]">
@@ -113,7 +140,7 @@ export function TaskForm({
               Date
             </FieldLabel>
             <Input
-              className={INPUT_CLASS}
+              className={cn(BOX_CLASS, INPUT_CLASS)}
               id="task-day"
               type="date"
               min={toDayKey(new Date())}
@@ -128,7 +155,7 @@ export function TaskForm({
               Time
             </FieldLabel>
             <Input
-              className={INPUT_CLASS}
+              className={cn(BOX_CLASS, INPUT_CLASS)}
               id="task-time"
               type="time"
               aria-invalid={Boolean(errors.time)}
@@ -159,13 +186,14 @@ export function TaskForm({
         </FieldSet>
       </FieldGroup>
 
-      <DialogFooter>
+      {/* On phones it stays above the keyboard while the form scrolls. */}
+      <DialogFooter className="max-sm:sticky max-sm:-bottom-5 max-sm:-mx-5 max-sm:-mb-5 max-sm:flex-row max-sm:border-t max-sm:bg-popover max-sm:px-5 max-sm:pt-3 max-sm:pb-4">
         <DialogClose asChild>
           <Button
             type="button"
             variant="outline"
             size="xl"
-            className="border-border-strong hover:bg-surface max-sm:h-12"
+            className="border-border-strong hover:bg-surface max-sm:flex-[3]"
           >
             Cancel
           </Button>
@@ -173,7 +201,7 @@ export function TaskForm({
         <Button
           type="submit"
           size="xl"
-          className="hover:bg-primary-hover max-sm:h-13"
+          className="hover:bg-primary-hover max-sm:flex-[5]"
           disabled={isPending}
         >
           {isPending ? pendingLabel : submitLabel}

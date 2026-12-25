@@ -2,6 +2,7 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { pastTasksQuery } from "@/features/settings/past-tasks";
@@ -9,7 +10,7 @@ import { streakQuery } from "@/features/streak/api";
 import { apiClient } from "@/lib/api-client";
 import { getErrorStatus } from "@/lib/api-error";
 import { sendInTurn } from "@/lib/in-turn";
-import type { Task, TaskInput } from "./types";
+import type { InviteReply, Task, TaskInput } from "./types";
 
 /**
  * Fetching tasks makes the server reset the streak when something has become
@@ -25,6 +26,19 @@ export const tasksQuery = queryOptions({
     return response.data.data;
   },
 });
+
+const setReply = (
+  queryClient: QueryClient,
+  taskId: string,
+  reply: InviteReply
+) =>
+  queryClient.setQueryData(tasksQuery.queryKey, (tasks) =>
+    tasks?.map((task) =>
+      task._id === taskId && task.googleEvent
+        ? { ...task, googleEvent: { ...task.googleEvent, reply } }
+        : task
+    )
+  );
 
 /**
  * Mutations stay pending until the refreshed list is in the cache.
@@ -77,6 +91,30 @@ export const useDeleteTask = (taskId: string) =>
     "Task deleted successfully!",
     taskId
   );
+
+/** Shows the answer right away, and takes it back if it can't be sent. */
+export const useReplyToInvite = (taskId: string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: { id: `reply-${taskId}` },
+    mutationFn: (reply: InviteReply) =>
+      apiClient.put(`/calendar/replies/${taskId}`, { reply }),
+    onMutate: async (reply) => {
+      await queryClient.cancelQueries({ queryKey: tasksQuery.queryKey });
+      const previous = queryClient
+        .getQueryData(tasksQuery.queryKey)
+        ?.find(({ _id }) => _id === taskId)?.googleEvent?.reply;
+      setReply(queryClient, taskId, reply);
+      return previous;
+    },
+    onError: (_error, _reply, previous) => {
+      if (previous) setReply(queryClient, taskId, previous);
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey }),
+  });
+};
 
 export const useMarkTaskDone = (taskId: string) =>
   useTaskMutation<void>(

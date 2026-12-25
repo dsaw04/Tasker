@@ -49,6 +49,7 @@ export const closeTask = async (task, outcome) => {
     {
       $set: {
         description: task.description,
+        notes: task.notes,
         date: task.date,
         status: task.status,
         user: task.user,
@@ -79,10 +80,12 @@ export const closeTask = async (task, outcome) => {
  * the same task at the same time.
  */
 export const restoreTask = async (pastTask) => {
-  const { _id, description, date, status, user, googleEvent } = pastTask;
+  const { _id, description, notes, date, status, user, googleEvent } =
+    pastTask;
   await Task.create({
     _id,
     description,
+    notes,
     date,
     status,
     user,

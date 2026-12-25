@@ -27,6 +27,8 @@ export const getDueDailyEmails = async (now = new Date()) => {
       const tasks = await Task.find({
         user: user._id,
         date: { $gte: window.start, $lt: window.end },
+        // Invites that weren't accepted are no tasks.
+        "googleEvent.reply": { $nin: ["needsAction", "declined"] },
       })
         .sort({ date: 1 })
         .lean();

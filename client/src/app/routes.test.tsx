@@ -7,6 +7,7 @@ import {
   act,
   cleanup,
   configure,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -14,10 +15,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
+import { format } from "date-fns";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Task } from "@/features/tasks/types";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GoogleEvent, Task } from "@/features/tasks/types";
 import { ThemeProvider } from "@/features/theme/theme-provider";
 import { makeAccount } from "@/test/fake-account";
 import { fakeApi } from "@/test/fake-api";
@@ -63,12 +65,19 @@ const startMatching = (query: string) => {
   });
 };
 
+// The list starts with the current week, so that has to be the one of the tasks.
+beforeEach(() => {
+  vi.setSystemTime("2099-01-01T08:00:00.000Z");
+});
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
   matchingQueries.clear();
   onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
+  // A frame that never comes would stop all animations of the tests after it.
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
   vi.useRealTimers();
 });
 
@@ -235,6 +244,7 @@ describe("routes", () => {
     expect(updates).toEqual([
       {
         description: "Walk both ducks",
+        notes: "",
         date: "2099-01-01T09:00:30.000Z",
         status: "to-do",
       },
@@ -257,7 +267,7 @@ describe("routes", () => {
     expect(localStorage.getItem("tasker:theme")).toBe("dark");
   });
 
-  it("puts each day under its own heading only in date order", async () => {
+  it("names a day only on its first task", async () => {
     const tasks = [
       { ...makeTask("Buy milk"), date: "2099-01-02T12:00:00" },
       { ...makeTask("Pay rent"), date: "2099-01-01T12:00:00" },
@@ -274,17 +284,74 @@ describe("routes", () => {
     const getRows = () =>
       within(screen.getByRole("main")).getAllByRole("listitem");
     expect(getRows().map((row) => row.textContent)).toEqual([
-      "Thursday 1 Jan 2099",
-      expect.stringContaining("Pay rent"),
-      expect.stringContaining("Zip files"),
-      "Friday 2 Jan 2099",
-      expect.stringContaining("Buy milk"),
+      expect.stringMatching(/^TodayThu 1 JanPay rent/),
+      expect.stringMatching(/^Zip files/),
+      expect.stringMatching(/^TomorrowFri 2 JanBuy milk/),
     ]);
 
     cleanup();
     renderApp("/?sort=alphabetical");
     await screen.findByRole("heading", { name: "Pay rent" });
-    expect(getRows()).toHaveLength(3);
+    expect(getRows()[0].textContent).toMatch(/^TomorrowFri 2 JanBuy milk/);
+  });
+
+  it("lists the month or week that the calendar shows", async () => {
+    startMatching("(min-width: 64rem)");
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: {
+          data: [
+            { ...makeTask("Pay rent"), date: "2099-01-01T12:00:00" },
+            { ...makeTask("Buy milk"), date: "2099-01-20T12:00:00" },
+            { ...makeTask("Ski trip"), date: "2099-02-20T12:00:00" },
+          ],
+        },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+    const click = (name: string) =>
+      user.click(screen.getByRole("button", { name }));
+    // Tasks that leave the list are still there while they slide out.
+    const expectTasks = (...names: string[]) =>
+      waitFor(() =>
+        expect(
+          within(screen.getByRole("main"))
+            .queryAllByRole("checkbox")
+            .map((box) => box.getAttribute("aria-label"))
+        ).toEqual(names.map((name) => `Mark ${name} as done`))
+      );
+
+    await screen.findByRole("heading", { name: "Pay rent" });
+    await expectTasks("Pay rent", "Buy milk");
+    await user.click(screen.getByRole("radio", { name: "Week" }));
+    await expectTasks("Pay rent");
+    await click("Next week");
+    await expectTasks();
+    screen.getByText("No tasks in this week");
+    await user.click(screen.getByRole("radio", { name: "Month" }));
+    await click("Next month");
+    await expectTasks("Ski trip");
+
+    // A selected day only narrows the month down, and the arrows let go of it.
+    await click("Friday 20 February, has tasks");
+    expect(router.state.location.search).toBe("?date=2099-02-20");
+    await click("Friday 20 February, has tasks");
+    expect(router.state.location.search).toBe("?shown=2099-02-20");
+    await click("Friday 20 February, has tasks");
+    await click("Previous month");
+    await expectTasks("Pay rent", "Buy milk");
+
+    // Offered in other months and weeks only.
+    expect(screen.queryByRole("button", { name: "Back to today" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Week" }));
+    await click("Next week");
+    await click("Back to today");
+    await expectTasks("Pay rent");
+    expect(router.state.location.search).toBe("?view=week");
+    expect(screen.queryByRole("button", { name: "Back to today" })).toBeNull();
   });
 
   it("marks a ticked task as done when leaving for the settings", async () => {
@@ -507,29 +574,142 @@ describe("routes", () => {
   });
 });
 
+describe("notes", () => {
+  const openWith = (task: Partial<Task>) => {
+    let saved = { ...makeTask("Kitchen"), ...task };
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [saved] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /task/Kitchen": ({ data }) => {
+        saved = { ...saved, ...JSON.parse(data) };
+        return { status: 200 };
+      },
+    });
+    renderApp();
+    return userEvent.setup();
+  };
+
+  it("open and close below the task", async () => {
+    const user = openWith({ notes: "- call <b>Sam</b>\n- see https://a.com/b." });
+    const title = await screen.findByRole("button", { name: "Kitchen, notes" });
+    expect(title.getAttribute("aria-expanded")).toBe("false");
+    await user.click(title);
+    expect(title.getAttribute("aria-expanded")).toBe("true");
+
+    const notes = within(screen.getByRole("region", { name: "Notes for Kitchen" }));
+    notes.getByText(/- call <b>Sam<\/b>/);
+    expect(notes.getByRole("link").getAttribute("href")).toBe("https://a.com/b");
+
+    await user.keyboard("{Escape}");
+    expect(title.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("can be changed from where they are read, and cleared", async () => {
+    const user = openWith({ notes: "Call Sam" });
+    await user.click(
+      await screen.findByRole("button", { name: "Kitchen, notes" })
+    );
+    await user.click(screen.getByRole("button", { name: "Edit notes" }));
+    const field = screen.getByLabelText<HTMLTextAreaElement>("Notes (optional)");
+    expect(document.activeElement).toBe(field);
+    await user.type(field, " today", { initialSelectionStart: 8 });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Call Sam today");
+
+    await user.click(screen.getByRole("button", { name: "Edit Kitchen" }));
+    await user.clear(screen.getByLabelText("Notes (optional)"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /, notes/ })).toBeNull()
+    );
+    screen.getByRole("heading", { name: "Kitchen" });
+  });
+
+  it("don't get cut off when they are too long", async () => {
+    const user = openWith({});
+    await user.click(await screen.findByRole("button", { name: "Edit Kitchen" }));
+    fireEvent.change(screen.getByLabelText("Notes (optional)"), {
+      target: { value: "x".repeat(5001) },
+    });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Notes can be up to 5,000 characters.");
+  });
+});
+
 describe("tasks from Google Calendar", () => {
-  it("can be ticked and deleted, but are edited in Google", async () => {
-    const link = "https://calendar.google.com/e1";
+  const link = "https://calendar.google.com/e1";
+  const openWith = (googleEvent: Partial<GoogleEvent>, canReply = true) => {
+    let event: GoogleEvent = { link, ...googleEvent };
+    const replies: unknown[] = [];
     fakeApi({
       "GET /tasks": () => ({
         status: 200,
-        data: { data: [{ ...makeTask("Dentist"), googleEvent: { link } }] },
+        data: { data: [{ ...makeTask("Dentist"), googleEvent: event, notes: "Bring card" }] },
       }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /calendar/replies/Dentist": ({ data }) => {
+        if (!canReply) return { status: 409, data: { error: "Not allowed" } };
+        const { reply } = JSON.parse(data);
+        replies.push(reply);
+        event = { ...event, reply };
+        return { status: 200 };
+      },
     });
-    const user = userEvent.setup();
     renderApp();
+    return { user: userEvent.setup(), replies };
+  };
 
+  it("can be ticked and deleted, but are edited in Google", async () => {
+    const { user } = openWith({ startsAt: "2099-01-01T08:30:00.000Z" });
     await screen.findByAltText("From Google Calendar");
     expect(screen.getByLabelText("Mark Dentist as done")).toBeTruthy();
+    expect(screen.queryByText("To-Do")).toBeNull();
     expect(screen.queryByLabelText("Edit Dentist")).toBeNull();
     expect(
       screen
         .getByLabelText("Edit Dentist in Google Calendar")
         .getAttribute("href")
     ).toBe(link);
+    const time = (date: string) => format(new Date(date), "h:mm aaa");
+    screen.getByText(time("2099-01-01T08:30:00Z"));
+    screen.getByText(`to ${time("2099-01-01T09:00:30Z")}`);
+
+    await user.click(screen.getByRole("button", { name: "Dentist, notes" }));
+    expect(
+      screen.getByRole("link", { name: "Edit in Google" }).getAttribute("href")
+    ).toBe(link);
+    expect(screen.queryByRole("button", { name: "Edit notes" })).toBeNull();
 
     await user.click(screen.getByLabelText("Delete Dentist"));
     await screen.findByText(/Its event stays in Google Calendar/);
+  });
+
+  it("can be invites, which are answered first", async () => {
+    const { user, replies } = openWith({ organizer: "Sam Lee", reply: "needsAction" });
+    await screen.findByText("From Sam Lee");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const click = async (name: string) =>
+      user.click(await screen.findByRole("button", { name }));
+
+    await click("Maybe");
+    await screen.findByLabelText("Mark Dentist as done");
+    await click("Change reply to Dentist");
+    await click("Accept");
+    await click("Decline Dentist");
+    await screen.findByText("Declined");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await click("Undo decline of Dentist");
+    await screen.findByRole("button", { name: "Accept" });
+    await waitFor(() =>
+      expect(replies).toEqual(["tentative", "accepted", "declined", "needsAction"])
+    );
+  });
+
+  it("takes an answer back that couldn't be sent", async () => {
+    const { user } = openWith({ organizer: "Sam Lee", reply: "needsAction" }, false);
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    await screen.findByText("Not allowed");
+    await screen.findByRole("button", { name: "Accept" });
   });
 });

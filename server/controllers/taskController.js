@@ -1,4 +1,4 @@
-import Task from "../models/taskModel.js";
+import Task, { MAX_NOTES_LENGTH } from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import mongoose from "mongoose";
 import {
@@ -9,15 +9,26 @@ import {
 import { syncBeforeReading } from "../google/taskSync.js";
 import { closeTask } from "../utils/pastTaskUtils.js";
 
+const areNotesValid = (notes) =>
+  notes === undefined ||
+  (typeof notes === "string" && notes.length <= MAX_NOTES_LENGTH);
+
 //Create a new task for a given user. Ensures the task is a valid task for the future.
 export const create = async (req, res) => {
   try {
-    const { description, date, status } = req.body;
+    const { description, notes, date, status } = req.body;
 
     if (!description || !date) {
       return res.status(400).json({
         success: false,
         message: "Description and date are required.",
+      });
+    }
+
+    if (!areNotesValid(notes)) {
+      return res.status(400).json({
+        success: false,
+        message: `Notes can be up to ${MAX_NOTES_LENGTH} characters.`,
       });
     }
 
@@ -37,6 +48,7 @@ export const create = async (req, res) => {
 
     const newTask = new Task({
       description,
+      notes,
       date,
       status,
       user: req.user,
@@ -131,7 +143,7 @@ export const searchTasks = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const { description, date, status } = req.body;
+    const { description, notes, date, status } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -149,6 +161,13 @@ export const updateTask = async (req, res) => {
       });
     }
 
+    if (!areNotesValid(notes)) {
+      return res.status(400).json({
+        success: false,
+        message: `Notes can be up to ${MAX_NOTES_LENGTH} characters.`,
+      });
+    }
+
     if (date && new Date(date) > new Date()) {
       task.isOverdue = false;
     }
@@ -156,12 +175,13 @@ export const updateTask = async (req, res) => {
     // Only these, as the other fields are not up to the client.
     task.set({
       ...(description !== undefined && { description }),
+      ...(notes !== undefined && { notes }),
       ...(date !== undefined && { date }),
       ...(status !== undefined && { status }),
     });
     if (
       task.googleEvent &&
-      (task.isModified("description") || task.isModified("date"))
+      ["description", "notes", "date"].some((field) => task.isModified(field))
     ) {
       // The next sync would undo it.
       return res.status(403).json({

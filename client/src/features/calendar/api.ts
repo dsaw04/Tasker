@@ -6,7 +6,7 @@ import {
 import { toast } from "sonner";
 import { tasksQuery } from "@/features/tasks/api";
 import { apiClient } from "@/lib/api-client";
-import type { CalendarConnection } from "./types";
+import type { CalendarConnection, GoogleCalendar } from "./types";
 
 const FIRST_SYNC_CHECK_MS = 3000;
 
@@ -37,7 +37,7 @@ export const useConnectCalendar = () =>
     },
   });
 
-/** Turning syncing on or off also changes which tasks there are. */
+/** Changes to the connection also change which tasks there are. */
 const useRefreshCalendar = () => {
   const queryClient = useQueryClient();
 
@@ -68,6 +68,38 @@ export const useSetSyncing = () => {
       );
     },
     onSettled: refresh,
+  });
+};
+
+/** Shows the change right away, and takes it back if it can't be saved. */
+export const useShowCalendar = () => {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshCalendar();
+
+  return useMutation({
+    scope: { id: "calendar-choices" },
+    mutationFn: (choice: Pick<GoogleCalendar, "id" | "isShown">) =>
+      apiClient.patch("/calendar/calendars", choice),
+    onMutate: async ({ id, isShown }) => {
+      await queryClient.cancelQueries({ queryKey: connectionQuery.queryKey });
+      queryClient.setQueryData(connectionQuery.queryKey, (connection) =>
+        connection && connection.state !== "off"
+          ? {
+              ...connection,
+              calendars: connection.calendars.map((calendar) =>
+                calendar.id === id ? { ...calendar, isShown } : calendar
+              ),
+            }
+          : connection
+      );
+    },
+    onSettled: () => {
+      // A refresh would show the old choice of those still to be saved.
+      const isLast =
+        queryClient.isMutating({ mutationKey: ["calendar-choices"] }) === 1;
+      return isLast ? refresh() : undefined;
+    },
+    mutationKey: ["calendar-choices"],
   });
 };
 

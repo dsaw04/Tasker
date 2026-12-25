@@ -68,26 +68,21 @@ const CLASS_NAMES = {
   outside: "",
 };
 
-interface MonthCalendarProps extends DayFilterProps {
-  month: Date;
-  onMonthChange: (month: Date) => void;
-}
-
 export function MonthCalendar({
-  month,
-  onMonthChange,
   taskDays,
   selectedDay,
   onSelect,
-}: MonthCalendarProps) {
+  shownDay,
+  onShow,
+}: DayFilterProps) {
   return (
-    <SlideOnChange value={startOfMonth(month).getTime()} className="-mx-2">
+    <SlideOnChange value={startOfMonth(shownDay).getTime()} className="-mx-2">
       <Calendar
         mode="single"
         weekStartsOn={1}
         hideNavigation
-        month={month}
-        onMonthChange={onMonthChange}
+        month={shownDay}
+        onMonthChange={onShow}
         selected={selectedDay ? getInitialDay(selectedDay) : undefined}
         onSelect={(date) => onSelect(date ? toDayKey(date) : null)}
         modifiers={{ hasTasks: (date) => taskDays.has(toDayKey(date)) }}

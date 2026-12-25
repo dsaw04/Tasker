@@ -15,24 +15,19 @@ import {
 } from "../calendar-days";
 import { LabelledDivider } from "./labelled-divider";
 
-interface WeekCalendarProps extends DayFilterProps {
-  /** Any day of the week to show. */
-  week: Date;
-}
-
 /** The days of a week below each other, for the sidebar. */
 export function WeekCalendar({
-  week,
   taskDays,
   selectedDay,
   onSelect,
-}: WeekCalendarProps) {
+  shownDay,
+}: DayFilterProps) {
   return (
     <SlideOnChange
-      value={getWeekStart(week).getTime()}
+      value={getWeekStart(shownDay).getTime()}
       className="-mx-3.5 flex flex-col gap-0.5"
     >
-      {getWeekDays(week).map((date, index) => {
+      {getWeekDays(shownDay).map((date, index) => {
         const day = toDayKey(date);
         const isSelected = day === selectedDay;
         const hasTasks = taskDays.has(day);

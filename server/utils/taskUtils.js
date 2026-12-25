@@ -41,6 +41,12 @@ export const isDuplicateTask = async (userId, description, date) => {
  */
 export const handleOverdueTasks = async (userId) => {
   const now = new Date();
+  // Invites that weren't accepted are no tasks that could have been missed.
+  await Task.deleteMany({
+    user: userId,
+    date: { $lt: now },
+    "googleEvent.reply": { $in: ["needsAction", "declined"] },
+  });
   const overdueTasks = await Task.updateMany(
     { user: userId, date: { $lt: now }, isOverdue: false },
     { $set: { isOverdue: true } }

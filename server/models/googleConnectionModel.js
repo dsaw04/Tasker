@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+const calendarSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    // Whether its events become tasks.
+    isShown: { type: Boolean, required: true },
+  },
+  { _id: false }
+);
+
 const googleConnectionSchema = new mongoose.Schema(
   {
     user: {
@@ -24,6 +34,8 @@ const googleConnectionSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Those in the Google account, as of the last sync.
+    calendars: [calendarSchema],
     isSyncing: {
       type: Boolean,
       default: true,

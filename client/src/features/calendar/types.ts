@@ -1,3 +1,10 @@
+export interface GoogleCalendar {
+  id: string;
+  name: string;
+  /** Whether its events become tasks. */
+  isShown: boolean;
+}
+
 export type CalendarConnection =
   | { state: "off" }
   | {
@@ -8,4 +15,6 @@ export type CalendarConnection =
       isSyncing: boolean;
       /** ISO 8601 timestamp. Null until the first sync is done. */
       lastSyncedAt: string | null;
+      /** Empty until the first sync is done. */
+      calendars: GoogleCalendar[];
     };

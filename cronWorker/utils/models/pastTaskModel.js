@@ -5,6 +5,17 @@ const googleEventSchema = new mongoose.Schema(
     id: { type: String, required: true },
     calendarId: { type: String, required: true },
     link: String,
+    // Null for events that take all day.
+    startsAt: { type: Date, default: null },
+    // Who the invite is from, and the answer to it. Null for other events.
+    organizer: { type: String, default: null },
+    reply: {
+      type: String,
+      enum: [null, "needsAction", "accepted", "tentative", "declined"],
+      default: null,
+    },
+    // Set when it was declined in Tasker, where that can be undone for a while.
+    declinedAt: { type: Date, default: null },
   },
   { _id: false }
 );
@@ -17,6 +28,10 @@ const pastTaskSchema = new mongoose.Schema({
   description: {
     type: String,
     required: true,
+  },
+  notes: {
+    type: String,
+    default: "",
   },
   date: {
     type: Date,

@@ -1,8 +1,14 @@
 import crypto from "crypto";
 import { matchedData } from "express-validator";
 import { redisClient } from "../config/redisClient.js";
-import { connect, disconnect } from "../google/connection.js";
+import {
+  connect,
+  disconnect,
+  setCalendarShown,
+} from "../google/connection.js";
+import { GoogleAccessError } from "../google/errors.js";
 import { exchangeCode, getConsentUrl, revokeToken } from "../google/oauth.js";
+import { replyToInvite } from "../google/replyToInvite.js";
 import { syncTasks } from "../google/taskSync.js";
 import GoogleConnection from "../models/googleConnectionModel.js";
 import User from "../models/userModel.js";
@@ -19,13 +25,14 @@ export const getConnection = async (req, res) => {
     if (!connection) {
       return res.status(200).json({ calendar: { state: "off" } });
     }
-    const { status, email, isSyncing, lastSyncedAt } = connection;
+    const { status, email, isSyncing, lastSyncedAt, calendars } = connection;
     res.status(200).json({
       calendar: {
         state: status === "expired" ? "expired" : "on",
         email,
         isSyncing,
         lastSyncedAt,
+        calendars,
       },
     });
   } catch (error) {
@@ -111,6 +118,44 @@ export const updateSyncing = async (req, res) => {
   }
 };
 
+//Choose whether the events of a calendar are tasks.
+export const showCalendar = async (req, res) => {
+  try {
+    const { id, isShown } = matchedData(req);
+    if (!(await setCalendarShown(req.user, id, isShown))) {
+      return res.status(404).json({ error: "Calendar not found." });
+    }
+    res.status(200).json({ message: "Saved." });
+  } catch (error) {
+    console.error("Error updating shown calendars:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+//Answer an invite, in Google as well.
+export const reply = async (req, res) => {
+  try {
+    const { taskId, reply } = matchedData(req);
+    if (!(await replyToInvite(req.user, taskId, reply))) {
+      return res.status(404).json({ error: "Invite not found." });
+    }
+    res.status(200).json({ message: "Reply sent." });
+  } catch (error) {
+    console.error("Error replying to invite:", error.message);
+    if (error instanceof GoogleAccessError || error.status === 403) {
+      return res.status(409).json({
+        error:
+          "Google didn't allow this. Connect Google Calendar again in the settings, or reply in Google.",
+      });
+    }
+    if (error.status === 404 || error.status === 410) {
+      return res.status(404).json({ error: "This event no longer exists." });
+    }
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+//Disconnect Google Calendar, and give up the access to it.
 export const stopConnection = async (req, res) => {
   try {
     await disconnect(req.user);

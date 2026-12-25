@@ -17,6 +17,7 @@ import { tasksQuery } from "@/features/tasks/api";
 import { useNow } from "@/features/tasks/use-now";
 import { cn } from "@/lib/utils";
 import { useAccount } from "../api";
+import { CalendarChoices } from "./calendar-choices";
 import { SettingsButton } from "./settings-button";
 import { SettingsDialog } from "./settings-dialog";
 import { SettingRow, SettingsSection, SettingText } from "./settings-section";
@@ -192,7 +193,7 @@ export function CalendarSection() {
       };
     }
     if (connection.state === "on") {
-      const { email, isSyncing, lastSyncedAt } = connection;
+      const { email, isSyncing, lastSyncedAt, calendars } = connection;
       return {
         key: "on",
         content: (
@@ -207,6 +208,9 @@ export function CalendarSection() {
                 onCheckedChange={(isSyncing) => setSyncing.mutate(isSyncing)}
               />
             </Connection>
+            {isSyncing && calendars.length > 0 && (
+              <CalendarChoices calendars={calendars} />
+            )}
             {disconnectRow}
           </>
         ),
@@ -269,7 +273,7 @@ export function CalendarSection() {
   return (
     <SettingsSection
       id="google-calendar"
-      description="Events from your Google Calendar become tasks, due when the event ends. Change an event in Google and its task follows. Tasker never changes anything in your calendar."
+      description="Events from your Google Calendar become tasks, due when the event ends. Change an event in Google and its task follows. Replying to an invite is the only thing Tasker changes in Google."
     >
       <motion.div key={key} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         {content}

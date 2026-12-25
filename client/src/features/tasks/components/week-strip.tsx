@@ -1,27 +1,30 @@
 import { addWeeks, format, isToday } from "date-fns";
 import { motion } from "motion/react";
-import { useState } from "react";
 import { SlideOnChange } from "@/components/slide-on-change";
 import { Toggle } from "@/components/ui/toggle";
 import { toDayKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import {
   getDayLabel,
-  getInitialDay,
   getWeekDays,
   getWeekStart,
   TODAY_CLASSES,
   type DayFilterProps,
 } from "../calendar-days";
 import { CalendarNav } from "./calendar-nav";
+import { TodayButton } from "./today-button";
 
 const SWIPE_DISTANCE = 40;
 
 /** One week at a time, for phones and tablets. */
-export function WeekStrip({ taskDays, selectedDay, onSelect }: DayFilterProps) {
-  const [shownDay, setShownDay] = useState(() => getInitialDay(selectedDay));
-  const step = (amount: number) =>
-    setShownDay((current) => addWeeks(current, amount));
+export function WeekStrip({
+  taskDays,
+  selectedDay,
+  onSelect,
+  shownDay,
+  onShow,
+}: DayFilterProps) {
+  const step = (amount: number) => onShow(addWeeks(shownDay, amount));
 
   return (
     <section
@@ -32,7 +35,15 @@ export function WeekStrip({ taskDays, selectedDay, onSelect }: DayFilterProps) {
         title={format(shownDay, "MMMM yyyy")}
         unit="week"
         onStep={step}
-      />
+      >
+        {/* Short, so that the month still fits on the smallest phones. */}
+        <TodayButton
+          view="week"
+          shownDay={shownDay}
+          onShow={onShow}
+          label="Today"
+        />
+      </CalendarNav>
       <motion.div
         className="touch-pan-y"
         onPanEnd={(event, { offset }) => {

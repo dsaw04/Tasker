@@ -6,8 +6,8 @@ const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const TIMEOUT_MS = 10_000;
 
 const SCOPES = [
-  // Reads the events that become tasks.
-  "https://www.googleapis.com/auth/calendar.events.readonly",
+  // Reads the events that become tasks, and answers invites.
+  "https://www.googleapis.com/auth/calendar.events",
   // Finds the calendars that those events are in.
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
@@ -15,7 +15,7 @@ const SCOPES = [
 const getRedirectUri = () => `${process.env.BACKEND_URL}/api/calendar/callback`;
 
 /**
- * The page where the user lets Tasker read their Google Calendar.
+ * The page where the user lets Tasker use their Google Calendar.
  */
 export const getConsentUrl = (state) =>
   `${CONSENT_URL}?${new URLSearchParams({

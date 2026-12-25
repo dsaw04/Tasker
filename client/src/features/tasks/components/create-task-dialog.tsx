@@ -54,7 +54,7 @@ export function CreateTaskDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a task</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-sm:sr-only">
             Describe the task and choose when it is due.
           </DialogDescription>
         </DialogHeader>

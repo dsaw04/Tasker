@@ -26,13 +26,43 @@ const inTurn = (userId, run) => {
  */
 export const whenSyncIsIdle = async (userId, run) => {
   let failure;
-  await inTurn(userId, () =>
+  const result = await inTurn(userId, () =>
     run().catch((error) => {
       failure = error;
     })
   );
   if (failure) throw failure;
+  return result;
 };
+
+//Remembers it when the access turns out to be gone. Still throws then.
+const useConnection = async (connection, run) => {
+  try {
+    return await run(connection);
+  } catch (error) {
+    if (error instanceof GoogleAccessError) {
+      forgetAccessToken(connection);
+      await GoogleConnection.updateOne(
+        { _id: connection._id },
+        { status: "expired" }
+      );
+    }
+    throw error;
+  }
+};
+
+/**
+ * Does something in Google for a user, in between two syncs. Returns undefined
+ * without doing it if there is no working connection.
+ */
+export const runWithConnection = (userId, run) =>
+  whenSyncIsIdle(userId, async () => {
+    const connection = await GoogleConnection.findOne({
+      user: userId,
+      status: "connected",
+    });
+    return connection ? useConnection(connection, run) : undefined;
+  });
 
 const findSyncing = (userId) =>
   GoogleConnection.findOne({
@@ -45,20 +75,13 @@ const sync = async (userId) => {
   const connection = await findSyncing(userId);
   if (!connection) return;
 
-  try {
-    await pullEvents(createCalendarApi(connection), userId);
-    await GoogleConnection.updateOne(
-      { _id: connection._id },
-      { lastSyncedAt: new Date() }
-    );
-  } catch (error) {
-    if (!(error instanceof GoogleAccessError)) throw error;
-    forgetAccessToken(connection);
-    await GoogleConnection.updateOne(
-      { _id: connection._id },
-      { status: "expired" }
-    );
-  }
+  await useConnection(connection, () =>
+    pullEvents(createCalendarApi(connection), connection)
+  );
+  await GoogleConnection.updateOne(
+    { _id: connection._id },
+    { lastSyncedAt: new Date() }
+  );
 };
 
 /**
@@ -80,13 +103,15 @@ const lastTries = new Map();
  */
 export const syncBeforeReading = async (userId) => {
   const key = String(userId);
-  if (Date.now() - (lastTries.get(key) ?? 0) < SYNC_INTERVAL_MS) return;
+  const isRecent = Date.now() - (lastTries.get(key) ?? 0) < SYNC_INTERVAL_MS;
+  // One that is busy now can be about a calendar that was just ticked.
+  if (isRecent && !running.has(key)) return;
   if (!(await findSyncing(userId))) return;
 
-  lastTries.set(key, Date.now());
+  if (!isRecent) lastTries.set(key, Date.now());
   let timer;
   await Promise.race([
-    syncTasks(userId),
+    isRecent ? running.get(key) : syncTasks(userId),
     new Promise((resolve) => {
       timer = setTimeout(resolve, MAX_WAIT_MS);
     }),

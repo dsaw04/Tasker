@@ -32,10 +32,15 @@ const getAccessToken = async (connection) => {
   return accessToken;
 };
 
-const get = async (accessToken, path, query) => {
+const send = async (accessToken, path, { method = "GET", query, body } = {}) => {
   const url = `${API_URL}${path}${query ? `?${new URLSearchParams(query)}` : ""}`;
   const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(body && { "Content-Type": "application/json" }),
+    },
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const data = await response.json().catch(() => null);
@@ -49,29 +54,30 @@ const get = async (accessToken, path, query) => {
 };
 
 /**
- * Reads from the Google Calendar API, for one user.
+ * The Google Calendar API for one user.
  * @param {Document | String} access - A connection, or an access token while
  * there is no connection yet.
  */
 export const createCalendarApi = (access) => {
-  const call = async (path, query) => {
-    if (typeof access === "string") return get(access, path, query);
+  const call = async (path, options) => {
+    if (typeof access === "string") return send(access, path, options);
     try {
-      return await get(await getAccessToken(access), path, query);
+      return await send(await getAccessToken(access), path, options);
     } catch (error) {
       if (error.status !== 401) throw error;
     }
     // Rejected before its time. A new one either works, or can't be had.
     forgetAccessToken(access);
     try {
-      return await get(await getAccessToken(access), path, query);
+      return await send(await getAccessToken(access), path, options);
     } catch (error) {
       throw error.status === 401 ? new GoogleAccessError() : error;
     }
   };
 
   return {
-    get: call,
+    get: (path) => call(path),
+    patch: (path, body) => call(path, { method: "PATCH", body }),
 
     /** All items of a list. */
     list: async (path, query) => {
@@ -79,8 +85,7 @@ export const createCalendarApi = (access) => {
       let pageToken;
       for (;;) {
         const page = await call(path, {
-          ...query,
-          ...(pageToken && { pageToken }),
+          query: { ...query, ...(pageToken && { pageToken }) },
         });
         items.push(...(page.items ?? []));
         pageToken = page.nextPageToken;

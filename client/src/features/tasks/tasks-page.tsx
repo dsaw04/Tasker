@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { isToday } from "date-fns";
 import { ClipboardList, FileSearch } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,11 @@ import { useLogout } from "@/features/auth/api";
 import { toDayKey } from "@/lib/dates";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { tasksQuery } from "./api";
-import type { DayFilterProps } from "./calendar-days";
+import {
+  getInitialDay,
+  getPeriod,
+  type DayFilterProps,
+} from "./calendar-days";
 import { CreateTaskButton, CreateTaskDialog } from "./components/create-task-dialog";
 import { LogoutButton } from "./components/logout-button";
 import { PageSizeMenu } from "./components/page-size-menu";
@@ -52,7 +57,12 @@ export default function TasksPage() {
     );
     return allTasks.filter((task) => !hiddenIds.has(task._id));
   }, [allTasks, completions]);
-  const view = getTaskView(tasks, filters, now, pageSize);
+  // Smaller screens only have room for the week strip.
+  const calendarView = hasSidebar ? filters.view : "week";
+  const shownDay = getInitialDay(filters.date ?? filters.shownDay);
+  const period = getPeriod(calendarView, shownDay);
+  const periodStart = period.start.getTime();
+  const view = getTaskView(tasks, filters, period, now, pageSize);
   const taskDays = useMemo(
     () => new Set(tasks.map((task) => toDayKey(task.date))),
     [tasks],
@@ -62,7 +72,15 @@ export default function TasksPage() {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [view.page, pageSize, filters.search, filters.date, filters.sort]);
+  }, [
+    view.page,
+    pageSize,
+    filters.search,
+    filters.date,
+    filters.sort,
+    periodStart,
+    calendarView,
+  ]);
 
   // Ticked tasks still have to reach the server before the session ends.
   const logout = useLogout();
@@ -81,7 +99,16 @@ export default function TasksPage() {
   const dayFilter: DayFilterProps = {
     taskDays,
     selectedDay: filters.date,
-    onSelect: (date) => setFilters({ date }),
+    // Without a selected day, the calendar stays where it is.
+    onSelect: (date) =>
+      setFilters({ date, shownDay: date ? null : toDayKey(shownDay) }),
+    shownDay,
+    onShow: (day) =>
+      setFilters(
+        { date: null, shownDay: isToday(day) ? null : toDayKey(day) },
+        // Synchronous, so that quick clicks on the arrows all count.
+        { replace: true, flushSync: true }
+      ),
   };
 
   const pagination = view.pageCount > 1 && (
@@ -106,7 +133,12 @@ export default function TasksPage() {
     <CreateTaskDialog selectedDay={filters.date}>
       <AppShell className="h-dvh">
         {hasSidebar ? (
-          <TaskSidebar logoutProps={logoutProps} {...dayFilter} />
+          <TaskSidebar
+            logoutProps={logoutProps}
+            view={calendarView}
+            onViewChange={(view) => setFilters({ view }, { replace: true })}
+            {...dayFilter}
+          />
         ) : (
           <>
             <AppHeader
@@ -157,8 +189,6 @@ export default function TasksPage() {
                 <TaskList
                   tasks={view.tasks}
                   now={now}
-                  // Other orders mix the days.
-                  isGroupedByDay={filters.sort === "chronological"}
                   isDone={({ _id }) =>
                     completions.some(({ task }) => task._id === _id)
                   }
@@ -191,6 +221,20 @@ export default function TasksPage() {
                           </EmptyDescription>
                         </EmptyHeader>
                       </Empty>
+                    ) : !filters.search.trim() && !filters.date ? (
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyMedia variant="icon">
+                            <ClipboardList />
+                          </EmptyMedia>
+                          <EmptyTitle className="text-base">
+                            No tasks in this {calendarView}
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            Choose another {calendarView} to see its tasks.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
                     ) : (
                       <Empty>
                         <EmptyHeader>
@@ -201,7 +245,7 @@ export default function TasksPage() {
                             No matching tasks
                           </EmptyTitle>
                           <EmptyDescription>
-                            Try another search or a different day.
+                            Try another search, day or {calendarView}.
                           </EmptyDescription>
                         </EmptyHeader>
                         <EmptyContent>
@@ -209,7 +253,13 @@ export default function TasksPage() {
                             variant="outline"
                             size="xl"
                             className="border-border-strong hover:bg-surface"
-                            onClick={() => setFilters({ search: "", date: null })}
+                            onClick={() =>
+                              setFilters({
+                                search: "",
+                                date: null,
+                                shownDay: toDayKey(shownDay),
+                              })
+                            }
                           >
                             Clear filters
                           </Button>

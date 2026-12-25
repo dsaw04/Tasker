@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { getPeriod } from "./calendar-days";
 import { getTaskView, type PageSize, type TaskFilters } from "./task-view";
 import type { Task } from "./types";
 import { parseTaskFilters } from "./use-task-filters";
 
 const NOW = new Date(2025, 4, 6, 12).getTime();
+
+const MAY = getPeriod("month", new Date(NOW));
 
 const task = (
   description: string,
@@ -29,6 +32,7 @@ const view = (changes: Partial<TaskFilters> = {}) =>
   getTaskView(
     tasks,
     { search: "", date: null, sort: "chronological", page: 1, ...changes },
+    MAY,
     NOW
   );
 
@@ -40,6 +44,30 @@ describe("getTaskView", () => {
     expect(names({ search: "RENT" })).toEqual(["Ask about rent", "Pay rent"]);
   });
 
+  it("searches the notes too, and leaves out invites that are over", () => {
+    const past = new Date(NOW - 1000);
+    const changed: Task[] = [
+      { ...task("Kitchen", past), notes: "Pick tiles" },
+      {
+        ...task("Tiles meeting", past),
+        googleEvent: { link: "", reply: "needsAction" },
+      },
+      {
+        ...task("Tiles lunch", past),
+        googleEvent: { link: "", reply: "accepted" },
+      },
+    ];
+    const filters = {
+      search: "tiles",
+      date: null,
+      sort: "alphabetical",
+      page: 1,
+    } as const;
+    expect(
+      getTaskView(changed, filters, MAY, NOW).tasks.map((task) => task.description)
+    ).toEqual(["Kitchen", "Tiles lunch"]);
+  });
+
   it("returns nothing when nothing matches", () => {
     expect(names({ search: "nope" })).toEqual([]);
   });
@@ -48,6 +76,31 @@ describe("getTaskView", () => {
     expect(names({ date: "2025-05-08" })).toEqual([
       "Ask about rent",
       "Pay rent",
+    ]);
+  });
+
+  it("only has the tasks of the month or week, up to its last minute", () => {
+    const edges = [
+      task("Sunday before", new Date(2025, 4, 4, 23, 59)),
+      task("Monday", new Date(2025, 4, 5)),
+      task("Sunday", new Date(2025, 4, 11, 23, 59)),
+      task("Monday after", new Date(2025, 4, 12)),
+      task("June", new Date(2025, 5, 1)),
+    ];
+    const getNames = (view: "month" | "week") =>
+      getTaskView(
+        edges,
+        { search: "", date: null, sort: "chronological", page: 1 },
+        getPeriod(view, new Date(NOW)),
+        NOW
+      ).tasks.map(({ description }) => description);
+
+    expect(getNames("week")).toEqual(["Monday", "Sunday"]);
+    expect(getNames("month")).toEqual([
+      "Sunday before",
+      "Monday",
+      "Sunday",
+      "Monday after",
     ]);
   });
 
@@ -74,6 +127,7 @@ describe("getTaskView", () => {
       getTaskView(
         many.slice(0, count),
         { search: "", date: null, sort: "chronological", page },
+        MAY,
         NOW,
         pageSize
       );
@@ -102,10 +156,12 @@ describe("getTaskView", () => {
 
 describe("parseTaskFilters", () => {
   it("ignores values it doesn't recognise", () => {
-    const params = new URLSearchParams("date=tomorrow&sort=random&page=-2");
+    const params = new URLSearchParams("date=tomorrow&view=year&shown=x&sort=random&page=-2");
     expect(parseTaskFilters(params)).toEqual({
       search: "",
       date: null,
+      view: "month",
+      shownDay: null,
       sort: "chronological",
       page: 1,
     });
