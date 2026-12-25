@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
@@ -225,6 +226,36 @@ describe("routes", () => {
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("tasker:theme")).toBe("dark");
+  });
+
+  it("puts each day under its own heading only in date order", async () => {
+    const tasks = [
+      { ...makeTask("Buy milk"), date: "2099-01-02T12:00:00" },
+      { ...makeTask("Pay rent"), date: "2099-01-01T12:00:00" },
+      { ...makeTask("Zip files"), date: "2099-01-01T13:00:00" },
+    ];
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    renderApp();
+
+    await screen.findByRole("heading", { name: "Pay rent" });
+    // Toasts are list items too, but outside of the page itself.
+    const getRows = () =>
+      within(screen.getByRole("main")).getAllByRole("listitem");
+    expect(getRows().map((row) => row.textContent)).toEqual([
+      "Thursday 1 Jan 2099",
+      expect.stringContaining("Pay rent"),
+      expect.stringContaining("Zip files"),
+      "Friday 2 Jan 2099",
+      expect.stringContaining("Buy milk"),
+    ]);
+
+    cleanup();
+    renderApp("/?sort=alphabetical");
+    await screen.findByRole("heading", { name: "Pay rent" });
+    expect(getRows()).toHaveLength(3);
   });
 
   it("marks a ticked task as done when leaving for the settings", async () => {

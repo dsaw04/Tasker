@@ -19,29 +19,42 @@ const STATUS_BADGE_CLASSES: Record<TaskStatus, string> = {
 interface TaskRowProps {
   task: Task;
   now: number;
+  /** Off when the row is already below a heading with its day. */
+  hasDay: boolean;
   /** The task has been ticked and is about to leave the list. */
   isDone: boolean;
   onDone: (task: Task) => void;
 }
 
-export function TaskRow({ task, now, isDone, onDone }: TaskRowProps) {
+export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
   const deleteTask = useDeleteTask(task._id);
   const date = new Date(task.date);
   const dueDay = getDueDay(date, now);
+  const Description = hasDay ? "h2" : "h3";
 
   return (
-    <div className="flex flex-col gap-0.5 pt-3.5 pb-3 md:min-h-[87px] md:flex-row md:items-center md:gap-3 md:py-3.5">
-      <div className="flex items-baseline gap-2 text-sm/5 md:w-28 md:flex-none md:flex-col md:gap-0">
-        <span className="font-semibold md:text-base/[23px]">
-          {dueDay.title}
-        </span>
-        <span className="text-muted-foreground">{dueDay.detail}</span>
-      </div>
+    <div
+      className={cn(
+        "flex flex-col gap-0.5 md:flex-row md:items-center md:gap-3 md:py-3.5",
+        hasDay ? "pt-3.5 pb-3 md:min-h-[87px]" : "pt-1.5 pb-3 md:min-h-18"
+      )}
+    >
+      {hasDay && (
+        <div className="flex items-baseline gap-2 text-sm/5 md:w-28 md:flex-none md:flex-col md:gap-0">
+          <span className="font-semibold md:text-base/[23px]">
+            {dueDay.title}
+          </span>
+          <span className="text-muted-foreground">{dueDay.detail}</span>
+        </div>
+      )}
 
       <div className="flex min-w-0 flex-1 items-start md:items-center md:gap-3">
         <motion.label
           whileTap={{ scale: 0.85 }}
-          className="-ml-2.75 flex size-11 flex-none cursor-pointer items-center justify-center md:ml-0"
+          className={cn(
+            "-ml-2.75 flex size-11 flex-none cursor-pointer items-center justify-center",
+            hasDay && "md:ml-0"
+          )}
         >
           <Checkbox
             checked={isDone}
@@ -55,7 +68,7 @@ export function TaskRow({ task, now, isDone, onDone }: TaskRowProps) {
         </motion.label>
 
         <div className="relative flex min-w-0 flex-1 flex-col gap-2 pt-2.5 pl-0.5 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1.5 md:py-0 md:pr-22 md:pl-0">
-          <h2 className="min-w-0 text-base/[23px] font-medium text-pretty wrap-anywhere md:text-[17px]/6">
+          <Description className="min-w-0 text-base/[23px] font-medium text-pretty wrap-anywhere md:text-[17px]/6">
             {/* The strike-through is a background, so it can be drawn in. */}
             <span
               className={cn(
@@ -65,7 +78,7 @@ export function TaskRow({ task, now, isDone, onDone }: TaskRowProps) {
             >
               {task.description}
             </span>
-          </h2>
+          </Description>
           <div className="flex items-center gap-2.5">
             <Badge
               className={cn(

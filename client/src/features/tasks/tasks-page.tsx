@@ -156,6 +156,8 @@ export default function TasksPage() {
               <TaskList
                 tasks={view.tasks}
                 now={now}
+                // Other orders mix the days.
+                isGroupedByDay={filters.sort === "chronological"}
                 isDone={({ _id }) =>
                   completions.some(({ task }) => task._id === _id)
                 }

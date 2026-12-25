@@ -13,6 +13,7 @@ import {
   TODAY_CLASSES,
   type DayFilterProps,
 } from "../calendar-days";
+import { LabelledDivider } from "./labelled-divider";
 
 interface WeekCalendarProps extends DayFilterProps {
   /** Any day of the week to show. */
@@ -39,10 +40,9 @@ export function WeekCalendar({
         return (
           <Fragment key={day}>
             {index > 0 && date.getDate() === 1 && (
-              <div className="flex items-center gap-3 px-3.5 pt-3 pb-1.5 text-[13px]/4 text-muted-foreground">
+              <LabelledDivider className="px-3.5 pt-3 pb-1.5">
                 {getNewMonthLabel(date)}
-                <span className="h-px flex-1 bg-border-strong" />
-              </div>
+              </LabelledDivider>
             )}
             <Toggle
               pressed={isSelected}
