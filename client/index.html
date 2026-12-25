@@ -17,6 +17,18 @@
     <link rel="icon" type="image/svg+xml" href="/assets/tasker-logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tasker</title>
+    <script>
+      // Runs before the first paint so a dark page never flashes white. The
+      // ThemeProvider takes over from here and uses the same storage key.
+      (function () {
+        var theme = localStorage.getItem("tasker:theme");
+        var isDark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", isDark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

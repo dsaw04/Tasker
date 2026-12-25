@@ -59,7 +59,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid max-h-dvh w-full gap-5.5 overflow-y-auto rounded-t-[20px] bg-popover px-5 pt-6 pb-5 text-popover-foreground shadow-[0_24px_64px_rgb(16_32_24/0.24)] duration-300 ease-out outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-120 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:duration-200 data-closed:fade-out-0 max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom sm:data-open:zoom-in-95 sm:data-open:slide-in-from-bottom-4 sm:data-closed:zoom-out-95",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-dvh w-full gap-5.5 overflow-y-auto rounded-t-[20px] bg-popover px-5 pt-6 pb-5 text-popover-foreground shadow-[0_24px_64px_rgb(16_32_24/0.24)] dark:shadow-[0_24px_64px_rgb(0_0_0/0.5)] dark:ring-1 dark:ring-foreground/10 duration-300 ease-out outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-120 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-7 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:duration-200 data-closed:fade-out-0 max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom sm:data-open:zoom-in-95 sm:data-open:slide-in-from-bottom-4 sm:data-closed:zoom-out-95",
           className
         )}
         {...props}

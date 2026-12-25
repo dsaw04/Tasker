@@ -48,7 +48,7 @@ function MonthDayButton({
         <span
           className={cn(
             "absolute bottom-1.25 left-1/2 size-1 -translate-x-1/2 rounded-full",
-            selected ? "bg-white" : "bg-highlight"
+            selected ? "bg-primary-foreground" : "bg-highlight"
           )}
         />
       )}

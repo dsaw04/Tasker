@@ -83,6 +83,8 @@
   --track: #e2e9e5;
   --border-strong: #c9d2cc;
   --overlay: rgb(18 32 25 / 0.5);
+  --field: #ffffff;
+  --raised: #ffffff;
 
   /* Task status badges */
   --overdue: #fbe5e0;
@@ -135,6 +137,45 @@
   --input: #86938b;
 }
 
+/* One palette for every page. After the tasks palette, which it has to override. */
+:root.dark {
+  color-scheme: dark;
+
+  --highlight: #f0883a;
+  --primary-hover: #a9d0b9;
+  --surface: #161d19;
+  --track: #26312c;
+  --border-strong: #3a4740;
+  --overlay: rgb(3 7 5 / 0.66);
+  --field: #18201c;
+  --raised: #42514a;
+
+  --overdue: #43211b;
+  --overdue-foreground: #f4a697;
+  --to-do: #3a2d12;
+  --to-do-foreground: #ebc36f;
+  --check-in: #1f3529;
+  --check-in-foreground: #9cd0b1;
+
+  --background: #111714;
+  --foreground: #e8eeea;
+  --card: #1b2420;
+  --card-foreground: #e8eeea;
+  --popover: #1b2420;
+  --popover-foreground: #e8eeea;
+  --primary: #93bfa6;
+  --primary-foreground: #0e1713;
+  --secondary-foreground: #0e1713;
+  --muted: #26312c;
+  --muted-foreground: #9daba3;
+  --accent: #26312c;
+  --accent-foreground: #e8eeea;
+  --destructive: #f4a697;
+  --border: #26302b;
+  --input: #6b7a72;
+  --ring: #93bfa6;
+}
+
 @theme inline {
   --font-sans: "Geist Variable", sans-serif;
   --font-heading: var(--font-sans);
@@ -146,6 +187,8 @@
   --color-track: var(--track);
   --color-border-strong: var(--border-strong);
   --color-overlay: var(--overlay);
+  --color-field: var(--field);
+  --color-raised: var(--raised);
   --color-overdue: var(--overdue);
   --color-overdue-foreground: var(--overdue-foreground);
   --color-to-do: var(--to-do);
@@ -284,5 +327,14 @@
     top: 15%;
     left: 10%;
     animation: moveInCircle 20s reverse infinite;
+  }
+}
+
+/* A dimmed glow on the brand green instead of bright colours on white. */
+.dark .gradient-bg {
+  background: #1a3428;
+
+  .gradients-container {
+    opacity: 0.3;
   }
 }

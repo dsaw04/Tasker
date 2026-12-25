@@ -27,11 +27,17 @@ export default function SplitLayout() {
           draggable="false"
         />
       </div>
-      <main className="flex flex-col items-center justify-center gap-6 bg-white p-6 md:p-10">
+      <main className="flex flex-col items-center justify-center gap-6 bg-background p-6 md:p-10">
         <img
           src="/assets/tasker-logo-black.svg"
           alt="Tasker"
-          className="size-16 md:hidden"
+          className="size-16 md:hidden dark:hidden"
+          draggable="false"
+        />
+        <img
+          src="/assets/tasker-logo.svg"
+          alt="Tasker"
+          className="hidden size-16 max-md:dark:block"
           draggable="false"
         />
         <div className="w-full max-w-sm">

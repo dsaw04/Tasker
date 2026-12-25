@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/empty";
 import { useLogout } from "@/features/auth/api";
 import { toDayKey } from "@/lib/dates";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { tasksQuery } from "./api";
 import type { DayFilterProps } from "./calendar-days";
 import { CreateTaskDialog } from "./components/create-task-dialog";
@@ -26,7 +27,6 @@ import { TaskPagination } from "./components/task-pagination";
 import { TaskSidebar } from "./components/task-sidebar";
 import { WeekStrip } from "./components/week-strip";
 import { getTaskView } from "./task-view";
-import { useMediaQuery } from "./use-media-query";
 import { useNow } from "./use-now";
 import { usePageSize } from "./use-page-size";
 import { useTaskCompletions } from "./use-task-completions";

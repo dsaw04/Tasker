@@ -50,7 +50,7 @@ export function TaskRow({ task, now, isDone, onDone }: TaskRowProps) {
             aria-label={`Mark ${task.description} as done`}
             className="size-5.5 rounded-full border-[1.75px] bg-background hover:border-primary disabled:opacity-100"
           >
-            <span className="size-1.75 animate-in rounded-full bg-white duration-200 zoom-in-0" />
+            <span className="size-1.75 animate-in rounded-full bg-primary-foreground duration-200 zoom-in-0" />
           </Checkbox>
         </motion.label>
 

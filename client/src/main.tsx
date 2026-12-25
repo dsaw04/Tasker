@@ -7,6 +7,7 @@ import { RouterProvider } from "react-router/dom";
 import { toast } from "sonner";
 import { createQueryClient } from "./app/query-client";
 import { createRoutes } from "./app/routes";
+import { ThemeProvider } from "./features/theme/theme-provider";
 import "./styles/index.css";
 
 const queryClient = createQueryClient(async () => {
@@ -21,7 +22,9 @@ const router = createBrowserRouter(createRoutes(queryClient));
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   </StrictMode>

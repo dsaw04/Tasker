@@ -7,12 +7,17 @@ import { GithubIcon } from "@/components/github-icon";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup } from "@/components/ui/field";
 import { getErrorMessage, getErrorStatus } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import { getOAuthUrl, useLogin } from "../api";
 import { AuthHeading } from "../components/auth-heading";
 import { GuestLogin } from "../components/guest-login";
 import { TextField } from "../components/text-field";
 import { loginSchema } from "../schemas";
 import { VERIFICATION_STATE } from "../verification-state";
+
+/** The light colours are the providers' own; on dark both are plain outlines. */
+const PROVIDER_DARK_CLASSES =
+  "dark:border-border-strong dark:bg-transparent dark:text-foreground dark:hover:bg-surface";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -76,14 +81,20 @@ export default function LoginPage() {
         <Field className="grid sm:grid-cols-2">
           <Button
             asChild
-            className="bg-gray-200 text-primary hover:bg-gray-300"
+            className={cn(
+              "bg-gray-200 text-primary hover:bg-gray-300",
+              PROVIDER_DARK_CLASSES
+            )}
           >
             <a href={getOAuthUrl("google")}>
               <img src="/assets/google-color.svg" alt="" className="size-4" />
               Login with Google
             </a>
           </Button>
-          <Button asChild className="bg-black hover:bg-gray-800">
+          <Button
+            asChild
+            className={cn("bg-black hover:bg-gray-800", PROVIDER_DARK_CLASSES)}
+          >
             <a href={getOAuthUrl("github")}>
               <GithubIcon />
               Login with Github

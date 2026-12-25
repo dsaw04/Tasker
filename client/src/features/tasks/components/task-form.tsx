@@ -30,7 +30,7 @@ const STATUS_OPTIONS = TASK_STATUSES.map((status) => ({
 
 const LABEL_CLASS = "text-[15px]/6 font-medium";
 const INPUT_CLASS =
-  "h-12 rounded-[10px] bg-background px-3.5 text-base transition-shadow focus-visible:ring-4 focus-visible:ring-primary/20 focus-visible:inset-ring-1 focus-visible:inset-ring-primary md:text-base";
+  "h-12 rounded-[10px] px-3.5 text-base transition-shadow focus-visible:ring-4 focus-visible:ring-primary/20 focus-visible:inset-ring-1 focus-visible:inset-ring-primary md:text-base";
 
 interface TaskFormProps {
   /** The task being edited; omit it to create a new one. */

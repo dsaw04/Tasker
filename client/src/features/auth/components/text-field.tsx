@@ -42,7 +42,7 @@ export function TextField({
         {labelAction}
       </div>
       {type === "password" ? (
-        <InputGroup className="bg-white">
+        <InputGroup>
           <InputGroupInput
             type={isRevealed ? "text" : "password"}
             {...inputProps}
@@ -58,7 +58,7 @@ export function TextField({
           </InputGroupAddon>
         </InputGroup>
       ) : (
-        <Input type={type} className="bg-white" {...inputProps} />
+        <Input type={type} {...inputProps} />
       )}
       <FieldError id={errorId}>{error}</FieldError>
     </Field>

@@ -42,7 +42,7 @@ export default function VerifyEmailPage() {
           >
             <InputOTPGroup>
               {Array.from({ length: CODE_LENGTH }, (_, index) => (
-                <InputOTPSlot key={index} index={index} className="bg-white" />
+                <InputOTPSlot key={index} index={index} />
               ))}
             </InputOTPGroup>
           </InputOTP>

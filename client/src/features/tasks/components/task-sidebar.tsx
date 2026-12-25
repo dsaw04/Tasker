@@ -1,5 +1,6 @@
 import { TaskerLogo } from "@/components/tasker-logo";
 import { StreakDisplay } from "@/features/streak/components/streak-display";
+import { ThemeMenu } from "@/features/theme/theme-menu";
 import type { DayFilterProps } from "../calendar-days";
 import { LogoutButton, type LogoutButtonProps } from "./logout-button";
 import { SidebarCalendar } from "./sidebar-calendar";
@@ -15,7 +16,10 @@ export function TaskSidebar({ logoutProps, ...dayFilter }: TaskSidebarProps) {
       <SidebarCalendar {...dayFilter} />
       <div className="mt-auto flex items-center justify-between border-t border-border-strong/70 pt-4">
         <StreakDisplay />
-        <LogoutButton {...logoutProps} />
+        <div className="flex items-center gap-1">
+          <ThemeMenu />
+          <LogoutButton {...logoutProps} />
+        </div>
       </div>
     </aside>
   );

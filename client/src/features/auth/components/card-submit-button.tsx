@@ -5,7 +5,7 @@ export function CardSubmitButton(props: ComponentProps<typeof Button>) {
   return (
     <Button
       type="submit"
-      className="w-full bg-linear-to-r from-secondary to-primary hover:from-primary hover:to-forest-green"
+      className="w-full bg-linear-to-r from-secondary to-primary hover:from-primary hover:to-forest-green dark:hover:to-primary-hover"
       {...props}
     />
   );

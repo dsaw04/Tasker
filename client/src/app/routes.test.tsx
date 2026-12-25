@@ -12,6 +12,7 @@ import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task } from "@/features/tasks/types";
+import { ThemeProvider } from "@/features/theme/theme-provider";
 import { fakeApi } from "@/test/fake-api";
 import { createQueryClient } from "./query-client";
 import { createRoutes } from "./routes";
@@ -40,6 +41,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.useRealTimers();
 });
 
@@ -60,7 +62,9 @@ const renderApp = (path = "/") => {
   });
   render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
     </QueryClientProvider>
   );
   return router;
@@ -205,5 +209,23 @@ describe("routes", () => {
         status: "to-do",
       },
     ]);
+  });
+
+  it("switches to the dark theme and remembers it", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Change theme" })
+    );
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    await user.click(screen.getByRole("menuitemradio", { name: "dark" }));
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("tasker:theme")).toBe("dark");
   });
 });

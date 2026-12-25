@@ -93,7 +93,7 @@ export function WeekStrip({ taskDays, selectedDay, onSelect }: DayFilterProps) {
                 <span
                   className={cn(
                     "size-1.5 rounded-full",
-                    hasTasks && (isSelected ? "bg-white" : "bg-highlight")
+                    hasTasks && (isSelected ? "bg-primary-foreground" : "bg-highlight")
                   )}
                 />
               </Toggle>

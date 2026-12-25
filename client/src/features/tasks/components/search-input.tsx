@@ -12,7 +12,7 @@ interface SearchInputProps {
 
 export function SearchInput({ value, onChange }: SearchInputProps) {
   return (
-    <InputGroup className="h-11 rounded-[10px] bg-background max-w-55 xl:max-w-66">
+    <InputGroup className="h-11 rounded-[10px] max-w-55 xl:max-w-66">
       <InputGroupInput
         type="search"
         aria-label="Search tasks"

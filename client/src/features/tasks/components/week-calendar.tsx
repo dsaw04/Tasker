@@ -74,7 +74,7 @@ export function WeekCalendar({
                   <span
                     className={cn(
                       "size-1.5 rounded-full",
-                      isSelected ? "bg-white" : "bg-highlight"
+                      isSelected ? "bg-primary-foreground" : "bg-highlight"
                     )}
                   />
                 )}

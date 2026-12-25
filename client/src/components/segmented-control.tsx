@@ -46,7 +46,7 @@ export function SegmentedControl<T extends string>({
           {option.value === value && (
             <motion.span
               layoutId={highlightId}
-              className="absolute inset-0 -z-10 bg-background shadow-[0_1px_3px_rgb(16_32_24/0.18)]"
+              className="absolute inset-0 -z-10 bg-raised shadow-[0_1px_3px_rgb(16_32_24/0.18)]"
               // Inline, so Motion can correct it while the highlight stretches.
               style={{ borderRadius: 8 }}
             />
