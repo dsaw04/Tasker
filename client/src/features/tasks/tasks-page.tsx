@@ -1,7 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ClipboardList, FileSearch } from "lucide-react";
-import { motion, MotionConfig } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AppHeader } from "@/components/app-header";
+import { AppShell } from "@/components/app-shell";
+import { SettingsLink } from "@/components/settings-link";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -17,7 +20,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { tasksQuery } from "./api";
 import type { DayFilterProps } from "./calendar-days";
 import { CreateTaskDialog } from "./components/create-task-dialog";
-import { PageHeader } from "./components/page-header";
+import { LogoutButton } from "./components/logout-button";
 import { PageSizeMenu } from "./components/page-size-menu";
 import { SearchInput } from "./components/search-input";
 import { SortMenu } from "./components/sort-menu";
@@ -28,15 +31,9 @@ import { TaskSidebar } from "./components/task-sidebar";
 import { WeekStrip } from "./components/week-strip";
 import { getTaskView } from "./task-view";
 import { useNow } from "./use-now";
-import { usePageSize } from "./use-page-size";
+import { usePageSize } from "./use-preferences";
 import { useTaskCompletions } from "./use-task-completions";
 import { useTaskFilters } from "./use-task-filters";
-
-const DEFAULT_TRANSITION = {
-  type: "spring",
-  visualDuration: 0.3,
-  bounce: 0.15,
-} as const;
 
 export default function TasksPage() {
   const { data: allTasks } = useSuspenseQuery(tasksQuery);
@@ -106,143 +103,145 @@ export default function TasksPage() {
   );
 
   return (
-    <MotionConfig reducedMotion="user" transition={DEFAULT_TRANSITION}>
-      <div
-        data-theme="tasks"
-        className="flex h-dvh w-full flex-col lg:flex-row lg:items-start"
-      >
-        {hasSidebar ? (
-          <TaskSidebar logoutProps={logoutProps} {...dayFilter} />
-        ) : (
-          <>
-            <PageHeader {...logoutProps} />
-            <WeekStrip {...dayFilter} />
-          </>
-        )}
-
-        <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-5 pt-6 md:gap-7 md:px-10 md:pt-12 lg:gap-8 lg:self-stretch lg:pt-18 xl:px-18">
-          <div className="flex items-center justify-between gap-3 md:gap-6">
-            <div className="flex items-center gap-0.5">
-              <h1 className="text-3xl/[1.15] font-semibold tracking-[-0.03em] md:text-4xl/[1.15] lg:text-[40px]/[1.15]">
-                Upcoming
-              </h1>
-              <SortMenu
-                value={filters.sort}
-                onChange={(sort) => setFilters({ sort })}
-              />
-            </div>
-            <div className="flex min-w-0 flex-1 justify-end gap-3">
-              <SearchInput
-                value={filters.search}
-                onChange={(search) =>
-                  // Synchronous, because the URL is what drives this text box.
-                  setFilters({ search }, { replace: true, flushSync: true })
-                }
-              />
-              {!isPhone && <CreateTaskDialog />}
-            </div>
-          </div>
-
-          {/* Its minimum height lets very short screens scroll as a whole. */}
-          <div className="@container flex min-h-50 shrink grow basis-50 flex-col">
-            {/* Reaches the edges of the page, so nothing in a row is cut off. */}
-            <motion.div
-              ref={scroller}
-              layoutScroll
-              className="-mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] md:-mx-10 md:px-10 xl:-mx-18 xl:px-18"
-            >
-              {/* As wide as the title, with or without a scrollbar. */}
-              <div className="w-[100cqw]">
-                <TaskList
-                  tasks={view.tasks}
-                  now={now}
-                  isDone={({ _id }) =>
-                    completions.some(({ task }) => task._id === _id)
-                  }
-                  onDone={start}
-                />
-                {isPhone && view.tasks.length > 0 && (
-                  <motion.div
-                    layout="position"
-                    className="flex justify-center py-3"
-                  >
-                    {pageSizeMenu}
-                  </motion.div>
-                )}
-                {view.tasks.length === 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                  >
-                    {tasks.length === 0 ? (
-                      <Empty>
-                        <EmptyHeader>
-                          <EmptyMedia variant="icon">
-                            <ClipboardList />
-                          </EmptyMedia>
-                          <EmptyTitle className="text-base">
-                            No pending tasks!
-                          </EmptyTitle>
-                          <EmptyDescription>
-                            Add a task and it will show up here.
-                          </EmptyDescription>
-                        </EmptyHeader>
-                      </Empty>
-                    ) : (
-                      <Empty>
-                        <EmptyHeader>
-                          <EmptyMedia variant="icon">
-                            <FileSearch />
-                          </EmptyMedia>
-                          <EmptyTitle className="text-base">
-                            No matching tasks
-                          </EmptyTitle>
-                          <EmptyDescription>
-                            Try another search or a different day.
-                          </EmptyDescription>
-                        </EmptyHeader>
-                        <EmptyContent>
-                          <Button
-                            variant="outline"
-                            size="xl"
-                            className="border-border-strong hover:bg-surface"
-                            onClick={() => setFilters({ search: "", date: null })}
-                          >
-                            Clear filters
-                          </Button>
-                        </EmptyContent>
-                      </Empty>
-                    )}
-                  </motion.div>
-                )}
-              </div>
-            </motion.div>
-            {isPhone ? (
-              <div className="-mx-5 flex flex-none items-center gap-3 border-t px-5 pt-3 pb-5">
-                {pagination}
-                <CreateTaskDialog />
-              </div>
-            ) : (
-              view.tasks.length > 0 && (
-                <div className="-ml-3 flex flex-none items-center justify-between py-6">
-                  {pageSizeMenu}
-                  {pagination}
-                </div>
-              )
-            )}
-          </div>
-        </main>
-
-        {completions.map(({ task }) => (
-          <TaskCompletion
-            key={task._id}
-            task={task}
-            isUrgent={isLeaving}
-            onHide={hide}
-            onSettled={remove}
+    <AppShell className="h-dvh">
+      {hasSidebar ? (
+        <TaskSidebar logoutProps={logoutProps} {...dayFilter} />
+      ) : (
+        <>
+          <AppHeader
+            actions={
+              <>
+                <SettingsLink />
+                <LogoutButton {...logoutProps} />
+              </>
+            }
           />
-        ))}
-      </div>
-    </MotionConfig>
+          <WeekStrip {...dayFilter} />
+        </>
+      )}
+
+      <main className="flex w-full min-w-0 flex-1 flex-col gap-4 px-5 pt-6 md:gap-7 md:px-10 md:pt-12 lg:gap-8 lg:self-stretch lg:pt-18 xl:px-18">
+        <div className="flex items-center justify-between gap-3 md:gap-6">
+          <div className="flex items-center gap-0.5">
+            <h1 className="text-3xl/[1.15] font-semibold tracking-[-0.03em] md:text-4xl/[1.15] lg:text-[40px]/[1.15]">
+              Upcoming
+            </h1>
+            <SortMenu
+              value={filters.sort}
+              onChange={(sort) => setFilters({ sort })}
+            />
+          </div>
+          <div className="flex min-w-0 flex-1 justify-end gap-3">
+            <SearchInput
+              value={filters.search}
+              onChange={(search) =>
+                // Synchronous, because the URL is what drives this text box.
+                setFilters({ search }, { replace: true, flushSync: true })
+              }
+            />
+            {!isPhone && <CreateTaskDialog />}
+          </div>
+        </div>
+
+        {/* Its minimum height lets very short screens scroll as a whole. */}
+        <div className="@container flex min-h-50 shrink grow basis-50 flex-col">
+          {/* Reaches the edges of the page, so nothing in a row is cut off. */}
+          <motion.div
+            ref={scroller}
+            layoutScroll
+            className="-mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] md:-mx-10 md:px-10 xl:-mx-18 xl:px-18"
+          >
+            {/* As wide as the title, with or without a scrollbar. */}
+            <div className="w-[100cqw]">
+              <TaskList
+                tasks={view.tasks}
+                now={now}
+                isDone={({ _id }) =>
+                  completions.some(({ task }) => task._id === _id)
+                }
+                onDone={start}
+              />
+              {isPhone && view.tasks.length > 0 && (
+                <motion.div
+                  layout="position"
+                  className="flex justify-center py-3"
+                >
+                  {pageSizeMenu}
+                </motion.div>
+              )}
+              {view.tasks.length === 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  {tasks.length === 0 ? (
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <ClipboardList />
+                        </EmptyMedia>
+                        <EmptyTitle className="text-base">
+                          No pending tasks!
+                        </EmptyTitle>
+                        <EmptyDescription>
+                          Add a task and it will show up here.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <FileSearch />
+                        </EmptyMedia>
+                        <EmptyTitle className="text-base">
+                          No matching tasks
+                        </EmptyTitle>
+                        <EmptyDescription>
+                          Try another search or a different day.
+                        </EmptyDescription>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button
+                          variant="outline"
+                          size="xl"
+                          className="border-border-strong hover:bg-surface"
+                          onClick={() => setFilters({ search: "", date: null })}
+                        >
+                          Clear filters
+                        </Button>
+                      </EmptyContent>
+                    </Empty>
+                  )}
+                </motion.div>
+              )}
+            </div>
+          </motion.div>
+          {isPhone ? (
+            <div className="-mx-5 flex flex-none items-center gap-3 border-t px-5 pt-3 pb-5">
+              {pagination}
+              <CreateTaskDialog />
+            </div>
+          ) : (
+            view.tasks.length > 0 && (
+              <div className="-ml-3 flex flex-none items-center justify-between py-6">
+                {pageSizeMenu}
+                {pagination}
+              </div>
+            )
+          )}
+        </div>
+      </main>
+
+      {completions.map(({ task }) => (
+        <TaskCompletion
+          key={task._id}
+          task={task}
+          isUrgent={isLeaving}
+          onHide={hide}
+          onSettled={remove}
+        />
+      ))}
+    </AppShell>
   );
 }

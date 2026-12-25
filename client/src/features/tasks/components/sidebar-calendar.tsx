@@ -7,6 +7,8 @@ import {
   getWeekLabel,
   type DayFilterProps,
 } from "../calendar-days";
+import type { CalendarView } from "../task-view";
+import { useCalendarView } from "../use-preferences";
 import { CalendarNav } from "./calendar-nav";
 import { MonthCalendar } from "./month-calendar";
 import { WeekCalendar } from "./week-calendar";
@@ -16,10 +18,9 @@ const VIEWS = [
   { value: "week", label: "Week" },
 ] as const;
 
-type View = (typeof VIEWS)[number]["value"];
-
 export function SidebarCalendar(props: DayFilterProps) {
-  const [view, setView] = useState<View>("month");
+  const [initialView] = useCalendarView();
+  const [view, setView] = useState<CalendarView>(initialView);
   const [shownDay, setShownDay] = useState(() =>
     getInitialDay(props.selectedDay)
   );

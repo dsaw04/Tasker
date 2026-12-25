@@ -9,6 +9,13 @@ export const SORT_OPTIONS = [
 
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
+export const DEFAULT_SORT: SortOption = "chronological";
+
+/** What the sidebar calendar shows at once. */
+export const CALENDAR_VIEWS = ["month", "week"] as const;
+
+export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
 export const PAGE_SIZES = [10, 15, 20] as const;
 
 export type PageSize = (typeof PAGE_SIZES)[number];

@@ -30,6 +30,7 @@ beforeAll(() => {
   vi.stubGlobal("ResizeObserver", FakeObserver);
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   Element.prototype.setPointerCapture = () => {};
+  vi.stubGlobal("scrollTo", () => {});
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -219,13 +220,61 @@ describe("routes", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(
-      await screen.findByRole("button", { name: "Change theme" })
-    );
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-    await user.click(screen.getByRole("menuitemradio", { name: "dark" }));
+    await user.click(await screen.findByRole("link", { name: "Settings" }));
+    await user.click(await screen.findByRole("radio", { name: "Dark" }));
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(localStorage.getItem("tasker:theme")).toBe("dark");
+  });
+
+  it("marks a ticked task as done when leaving for the settings", async () => {
+    let tasks = [makeTask("Walk the duck")];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("checkbox", {
+        name: "Mark Walk the duck as done",
+      })
+    );
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+
+    await screen.findByRole("heading", { name: "Settings" });
+    await waitFor(() =>
+      expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
+    );
+  });
+
+  it("warns before a shorter time deletes past tasks", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp("/settings");
+
+    const select = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Permanently delete completed and deleted tasks",
+    });
+    await user.selectOptions(select, "never");
+    expect(select.value).toBe("never");
+
+    await user.selectOptions(select, "week");
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(select.value).toBe("never");
+
+    await user.selectOptions(select, "week");
+    await user.click(
+      await screen.findByRole("button", { name: /^Delete \d+ tasks$/ })
+    );
+    expect(select.value).toBe("week");
   });
 });

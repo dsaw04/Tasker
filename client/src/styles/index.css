@@ -122,10 +122,10 @@
 
 /*
  * Redesigned palette. The auth pages still use the tokens above, so it only
- * applies while the tasks page is mounted. It is set on the root because
+ * applies while a signed-in page is mounted. It is set on the root because
  * dialogs, menus and toasts render outside the page.
  */
-:root:has([data-theme="tasks"]) {
+:root:has([data-theme="app"]) {
   --foreground: #17211c;
   --popover-foreground: #17211c;
   --muted: #e6ece8;
@@ -137,7 +137,7 @@
   --input: #86938b;
 }
 
-/* One palette for every page. After the tasks palette, which it has to override. */
+/* One palette for every page. After the signed-in palette, which it has to override. */
 :root.dark {
   color-scheme: dark;
 

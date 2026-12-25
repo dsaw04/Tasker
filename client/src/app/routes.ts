@@ -17,7 +17,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
  * There is no "who am I" endpoint, so being allowed to read the tasks is what
  * proves the user is signed in.
  */
-const tasksLoader = (queryClient: QueryClient) => async () => {
+const sessionLoader = (queryClient: QueryClient) => async () => {
   try {
     await queryClient.ensureQueryData(tasksQuery);
     return null;
@@ -35,12 +35,27 @@ export const createRoutes = (queryClient: QueryClient): RouteObject[] => [
     children: [
       {
         path: "/",
-        loader: tasksLoader(queryClient),
+        loader: sessionLoader(queryClient),
         // Filters live in the URL and don't affect what is fetched.
         shouldRevalidate: ({ currentUrl, nextUrl }) =>
           currentUrl.pathname !== nextUrl.pathname,
         ErrorBoundary: RouteError,
         lazy: page(() => import("@/features/tasks/tasks-page")),
+      },
+      {
+        loader: sessionLoader(queryClient),
+        ErrorBoundary: RouteError,
+        lazy: page(() => import("@/features/settings/settings-layout")),
+        children: [
+          {
+            path: "/settings",
+            lazy: page(() => import("@/features/settings/settings-page")),
+          },
+          {
+            path: "/settings/past-tasks",
+            lazy: page(() => import("@/features/settings/past-tasks-page")),
+          },
+        ],
       },
       {
         lazy: page(() => import("@/features/auth/components/split-layout")),

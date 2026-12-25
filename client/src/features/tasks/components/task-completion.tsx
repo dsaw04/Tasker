@@ -27,6 +27,8 @@ export function TaskCompletion({
   const { _id: taskId, description } = task;
   const { mutate } = useMarkTaskDone(taskId);
   const isCommitted = useRef(false);
+  const isUndone = useRef(false);
+  const isMounted = useRef(false);
   // Fixed, or a toast dismissed and shown again by StrictMode would appear twice.
   const toastId = useId();
 
@@ -50,7 +52,9 @@ export function TaskCompletion({
       action: {
         label: "Undo",
         onClick: () => {
-          if (!isCommitted.current) onSettled(taskId);
+          if (isCommitted.current) return;
+          isUndone.current = true;
+          onSettled(taskId);
         },
       },
     });
@@ -74,6 +78,20 @@ export function TaskCompletion({
       toast.dismiss(toastId);
     };
   }, [taskId, toastId, description, isUrgent, mutate, onHide, onSettled]);
+
+  // Going to another page ends the undo time as well, or the tick would be lost.
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      // Later, as StrictMode unmounts and mounts again right away.
+      setTimeout(() => {
+        if (isMounted.current || isCommitted.current || isUndone.current) return;
+        isCommitted.current = true;
+        mutate();
+      });
+    };
+  }, [mutate]);
 
   return null;
 }
