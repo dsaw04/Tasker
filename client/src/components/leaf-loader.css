@@ -1,0 +1,228 @@
+/* One round of all animations, from lying still to lying still. */
+.leaf-loader {
+  --round: 3s;
+
+  position: relative;
+  width: 280px;
+  height: 210px;
+}
+
+.leaf-loader > *,
+.leaf-loader-leaf {
+  position: absolute;
+}
+
+.leaf-loader-wind {
+  inset: 0;
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Hidden until it blows: the dash is before the start of the line. */
+.leaf-loader-wind path {
+  stroke-dasharray: 0.3 2;
+  stroke-dashoffset: 0.31;
+  opacity: 0;
+}
+
+.leaf-loader-shadow {
+  top: 187px;
+  left: 105px;
+  width: 70px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+/* The spot where the leaf lies. */
+.leaf-loader-lift {
+  top: 178px;
+  left: 140px;
+}
+
+/* Turns around a point above the leaf, which takes the leaf around with it. */
+.leaf-loader-circle {
+  transform-origin: 0 -47px;
+}
+
+.leaf-loader-leaf {
+  top: -23px;
+  left: -42px;
+  width: 84px;
+  height: 46px;
+  /* Seen from the side while it lies down. */
+  transform: rotate(-4deg) scaleY(0.5);
+}
+
+.leaf-loader-vein {
+  fill: none;
+  stroke: color-mix(in srgb, var(--brand-orange) 72%, black);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .leaf-loader-lift {
+    animation: leaf-lift var(--round) infinite;
+  }
+  .leaf-loader-circle {
+    animation: leaf-circle var(--round) infinite;
+  }
+  .leaf-loader-sway {
+    animation: leaf-sway var(--round) infinite;
+  }
+  .leaf-loader-leaf {
+    animation: leaf-tumble var(--round) infinite;
+  }
+  .leaf-loader-shadow {
+    animation: leaf-shadow var(--round) infinite;
+  }
+  .leaf-loader-wind path {
+    animation: leaf-wind var(--round) infinite;
+  }
+  .leaf-loader-wind path:nth-child(2) {
+    animation-delay: 0.12s;
+  }
+  .leaf-loader-wind path:nth-child(3) {
+    animation-delay: 0.05s;
+  }
+}
+
+/* Without movement, a slow fade still shows that something is going on. */
+@media (prefers-reduced-motion: reduce) {
+  .leaf-loader-leaf {
+    animation: leaf-fade 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes leaf-lift {
+  0%,
+  12% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  38%,
+  44% {
+    transform: translateY(-56px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  90%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes leaf-circle {
+  0%,
+  13% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  56%,
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+/* Trembles when the wind arrives, and swings from side to side on its way down. */
+@keyframes leaf-sway {
+  0%,
+  6% {
+    transform: translateX(0) rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  9% {
+    transform: translateX(2px) rotate(-7deg);
+    animation-timing-function: ease-in-out;
+  }
+  12% {
+    transform: translateX(-2px) rotate(3deg);
+    animation-timing-function: ease-in-out;
+  }
+  22%,
+  46% {
+    transform: translateX(0) rotate(-10deg);
+    animation-timing-function: ease-in-out;
+  }
+  61% {
+    transform: translateX(23px) rotate(-20deg);
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    transform: translateX(-16px) rotate(17deg);
+    animation-timing-function: ease-in-out;
+  }
+  90%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+}
+
+/* Turns over in the air, and lies flat on the ground. */
+@keyframes leaf-tumble {
+  0%,
+  12% {
+    transform: rotate(-4deg) scaleY(0.5);
+  }
+  24% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  36% {
+    transform: rotate(0deg) scaleY(0.35);
+  }
+  48%,
+  66% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  78% {
+    transform: rotate(0deg) scaleY(0.75);
+  }
+  90%,
+  100% {
+    transform: rotate(-4deg) scaleY(0.5);
+  }
+}
+
+@keyframes leaf-shadow {
+  0%,
+  12% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  38%,
+  54% {
+    transform: scaleX(0.4);
+    opacity: 0.35;
+  }
+  90%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes leaf-wind {
+  0%,
+  2% {
+    stroke-dashoffset: 0.31;
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.35, 0, 0.5, 1);
+  }
+  8%,
+  38% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+@keyframes leaf-fade {
+  to {
+    opacity: 0.4;
+  }
+}
