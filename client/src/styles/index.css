@@ -76,7 +76,9 @@
 
 :root {
   /* Tasker brand */
-  --forest-green: #344e41;
+  --brand: #1d3a2c;
+  --brand-muted: #a9c2b4;
+  --brand-leaf: #8fae9c;
   --highlight: #c2570c;
   --primary-hover: #365546;
   --surface: #f3f6f4;
@@ -97,37 +99,15 @@
   /* shadcn/ui tokens */
   --radius: 0.625rem;
   --background: #ffffff;
-  --foreground: #18181b;
+  --foreground: #17211c;
   --card: #ffffff;
-  --card-foreground: #18181b;
+  --card-foreground: #17211c;
   --popover: #ffffff;
-  --popover-foreground: #18181b;
+  --popover-foreground: #17211c;
   --primary: #436755;
   --primary-foreground: #ffffff;
   --secondary: #a3b18a;
   --secondary-foreground: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --destructive: #dc2626;
-  --border: #e4e4e7;
-  --input: #a1a1aa;
-  --ring: #436755;
-
-  /* Animated background */
-  --circle-size: 90%;
-  --blending: hard-light;
-}
-
-/*
- * Redesigned palette. The auth pages still use the tokens above, so it only
- * applies while a signed-in page is mounted. It is set on the root because
- * dialogs, menus and toasts render outside the page.
- */
-:root:has([data-theme="app"]) {
-  --foreground: #17211c;
-  --popover-foreground: #17211c;
   --muted: #e6ece8;
   --muted-foreground: #56635c;
   --accent: #e6ece8;
@@ -135,12 +115,13 @@
   --destructive: #b3311a;
   --border: #e2e8e4;
   --input: #86938b;
+  --ring: #436755;
 }
 
-/* One palette for every page. After the signed-in palette, which it has to override. */
 :root.dark {
   color-scheme: dark;
 
+  --brand: #1a3428;
   --highlight: #f0883a;
   --primary-hover: #a9d0b9;
   --surface: #161d19;
@@ -180,7 +161,9 @@
   --font-sans: "Geist Variable", sans-serif;
   --font-heading: var(--font-sans);
 
-  --color-forest-green: var(--forest-green);
+  --color-brand: var(--brand);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-leaf: var(--brand-leaf);
   --color-highlight: var(--highlight);
   --color-primary-hover: var(--primary-hover);
   --color-surface: var(--surface);
@@ -237,104 +220,5 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
-  }
-}
-
-@keyframes moveInCircle {
-  0% {
-    transform: rotate(0deg) translateX(-50%);
-  }
-  50% {
-    transform: rotate(180deg) translateX(50%);
-  }
-  100% {
-    transform: rotate(360deg) translateX(-50%);
-  }
-}
-
-@keyframes moveVertical {
-  0% {
-    transform: translateY(-50%);
-  }
-  50% {
-    transform: translateY(0%);
-  }
-  100% {
-    transform: translateY(-50%);
-  }
-}
-
-@keyframes moveHorizontal {
-  0% {
-    transform: translateX(-50%) translateY(-10%);
-  }
-  50% {
-    transform: translateX(50%) translateY(10%);
-  }
-  100% {
-    transform: translateX(-50%) translateY(-10%);
-  }
-}
-
-.gradient-bg {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-  background: white;
-
-  .gradients-container {
-    filter: url(#goo) blur(40px);
-    width: 100%;
-    height: 100%;
-  }
-
-  .g1,
-  .g2,
-  .g3,
-  .g4 {
-    position: absolute;
-    width: var(--circle-size);
-    height: var(--circle-size);
-    border-radius: 50%;
-    opacity: 0.8;
-    mix-blend-mode: var(--blending);
-  }
-
-  .g1 {
-    background: radial-gradient(circle, #ff5858 0%, #ffc8c8 100%);
-    top: -40%;
-    left: -10%;
-    animation: moveVertical 15s ease infinite;
-  }
-
-  .g2 {
-    background: radial-gradient(circle, #f4f269 0%, #5cb270 100%);
-    top: 10%;
-    left: 10%;
-    animation: moveInCircle 20s linear infinite;
-  }
-
-  .g3 {
-    background: radial-gradient(circle, #f7ba2c 0%, #ea5459 100%);
-    top: 10%;
-    left: 10%;
-    animation: moveHorizontal 25s ease infinite;
-  }
-
-  .g4 {
-    background: radial-gradient(circle, #436755 0%, #a3b18a 100%);
-    top: 15%;
-    left: 10%;
-    animation: moveInCircle 20s reverse infinite;
-  }
-}
-
-/* A dimmed glow on the brand green instead of bright colours on white. */
-.dark .gradient-bg {
-  background: #1a3428;
-
-  .gradients-container {
-    opacity: 0.3;
   }
 }

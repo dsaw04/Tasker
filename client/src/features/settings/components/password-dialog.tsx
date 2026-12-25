@@ -1,6 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff } from "lucide-react";
-import { useId, useState, type ComponentProps } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -13,18 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { FieldGroup } from "@/components/ui/field";
+import { TextField } from "@/features/auth/components/text-field";
 import { resetPasswordSchema } from "@/features/auth/schemas";
 import { showMockToast } from "../mock-data";
 import { SettingsButton } from "./settings-button";
@@ -37,45 +25,6 @@ const createPasswordSchema = (hasPassword: boolean) =>
         : z.string(),
     })
   );
-
-interface PasswordFieldProps extends ComponentProps<typeof InputGroupInput> {
-  label: string;
-  error?: string;
-}
-
-function PasswordField({ label, error, ...props }: PasswordFieldProps) {
-  const id = useId();
-  const errorId = `${id}-error`;
-  const [isRevealed, setIsRevealed] = useState(false);
-
-  return (
-    <Field data-invalid={Boolean(error)} className="gap-1.5">
-      <FieldLabel htmlFor={id} className="text-[15px]/6 font-medium">
-        {label}
-      </FieldLabel>
-      <InputGroup className="h-12 rounded-[10px]">
-        <InputGroupInput
-          id={id}
-          type={isRevealed ? "text" : "password"}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          className="h-full px-3.5 md:text-base"
-          {...props}
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            size="icon-sm"
-            aria-label={`${isRevealed ? "Hide" : "Show"} ${label.toLowerCase()}`}
-            onClick={() => setIsRevealed((revealed) => !revealed)}
-          >
-            {isRevealed ? <EyeOff /> : <Eye />}
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-      <FieldError id={errorId}>{error}</FieldError>
-    </Field>
-  );
-}
 
 interface PasswordFormProps {
   hasPassword: boolean;
@@ -100,20 +49,23 @@ function PasswordForm({ hasPassword, onDone }: PasswordFormProps) {
     >
       <FieldGroup>
         {hasPassword && (
-          <PasswordField
+          <TextField
+            type="password"
             label="Current password"
             autoComplete="current-password"
             error={errors.currentPassword?.message}
             {...register("currentPassword")}
           />
         )}
-        <PasswordField
+        <TextField
+          type="password"
           label="New password"
           autoComplete="new-password"
           error={errors.password?.message}
           {...register("password")}
         />
-        <PasswordField
+        <TextField
+          type="password"
           label="Confirm new password"
           autoComplete="new-password"
           error={errors.confirmPassword?.message}

@@ -58,7 +58,7 @@ export const createRoutes = (queryClient: QueryClient): RouteObject[] => [
         ],
       },
       {
-        lazy: page(() => import("@/features/auth/components/split-layout")),
+        lazy: page(() => import("@/features/auth/components/auth-layout")),
         children: [
           {
             path: "/login",
@@ -68,11 +68,6 @@ export const createRoutes = (queryClient: QueryClient): RouteObject[] => [
             path: "/register",
             lazy: page(() => import("@/features/auth/pages/register")),
           },
-        ],
-      },
-      {
-        lazy: page(() => import("@/features/auth/components/card-layout")),
-        children: [
           {
             path: "/forgot-password",
             lazy: page(() => import("@/features/auth/pages/forgot-password")),

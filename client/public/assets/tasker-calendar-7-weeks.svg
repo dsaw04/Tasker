@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="294" height="294" viewBox="0 0 294 294">
+  <title>Calendar with seven weeks of finished days</title>
+  <defs>
+    <path id="day" d="M0 36V18A18 18 0 0 1 18 0H36V18A18 18 0 0 1 18 36Z" />
+  </defs>
+  <!-- Days with a finished task -->
+  <g fill="#8fae9c">
+    <use href="#day" x="0" y="0" />
+    <use href="#day" x="43" y="0" />
+    <use href="#day" x="172" y="0" />
+    <use href="#day" x="215" y="0" />
+    <use href="#day" x="258" y="0" />
+    <use href="#day" x="43" y="43" />
+    <use href="#day" x="86" y="43" />
+    <use href="#day" x="129" y="43" />
+    <use href="#day" x="215" y="43" />
+    <use href="#day" x="258" y="43" />
+    <use href="#day" x="0" y="86" />
+    <use href="#day" x="86" y="86" />
+    <use href="#day" x="129" y="86" />
+    <use href="#day" x="258" y="86" />
+    <use href="#day" x="0" y="129" />
+    <use href="#day" x="43" y="129" />
+    <use href="#day" x="129" y="129" />
+    <use href="#day" x="172" y="129" />
+    <use href="#day" x="215" y="129" />
+    <use href="#day" x="43" y="172" />
+    <use href="#day" x="86" y="172" />
+    <use href="#day" x="129" y="172" />
+    <use href="#day" x="172" y="172" />
+    <use href="#day" x="258" y="172" />
+    <use href="#day" x="0" y="215" />
+    <use href="#day" x="43" y="215" />
+    <use href="#day" x="86" y="215" />
+    <use href="#day" x="129" y="215" />
+    <use href="#day" x="172" y="215" />
+    <use href="#day" x="215" y="215" />
+    <use href="#day" x="258" y="215" />
+    <use href="#day" x="0" y="258" />
+    <use href="#day" x="43" y="258" />
+    <use href="#day" x="86" y="258" />
+    <use href="#day" x="129" y="258" />
+  </g>
+  <!-- Other days: half see-through, so it suits the light and the dark theme's green -->
+  <g fill="#355947" fill-opacity="0.5">
+    <use href="#day" x="86" y="0" />
+    <use href="#day" x="129" y="0" />
+    <use href="#day" x="0" y="43" />
+    <use href="#day" x="172" y="43" />
+    <use href="#day" x="43" y="86" />
+    <use href="#day" x="172" y="86" />
+    <use href="#day" x="215" y="86" />
+    <use href="#day" x="86" y="129" />
+    <use href="#day" x="258" y="129" />
+    <use href="#day" x="0" y="172" />
+    <use href="#day" x="215" y="172" />
+    <use href="#day" x="215" y="258" />
+    <use href="#day" x="258" y="258" />
+  </g>
+  <!-- Today -->
+  <g fill="#f07f26">
+    <use href="#day" x="172" y="258" />
+  </g>
+</svg>

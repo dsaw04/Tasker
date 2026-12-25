@@ -5,11 +5,11 @@ interface AuthHeadingProps {
 
 export function AuthHeading({ title, description }: AuthHeadingProps) {
   return (
-    <div className="flex flex-col items-center gap-1 text-center">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-sm text-balance text-muted-foreground">
-        {description}
-      </p>
+    <div className="flex flex-col gap-2">
+      <h1 className="text-3xl/[1.15] font-semibold tracking-[-0.03em] md:text-[34px]/[1.15]">
+        {title}
+      </h1>
+      <p className="text-pretty text-muted-foreground">{description}</p>
     </div>
   );
 }

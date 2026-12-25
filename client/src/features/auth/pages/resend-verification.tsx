@@ -1,20 +1,26 @@
 import { useResendVerification } from "../api";
-import { AuthCard } from "../components/auth-card";
+import { AuthPrompt } from "../components/auth-link";
 import { EmailForm } from "../components/email-form";
+import { VERIFICATION_STATE } from "../verification-state";
 
 export default function ResendVerificationPage() {
   const resendVerification = useResendVerification();
 
   return (
-    <AuthCard
-      title="Resend Verification Code"
-      description="Enter your registered email address, and we'll send you a new verification code."
+    <EmailForm
+      title="Get a new code"
+      description="Enter your registered email address and we'll send you a new verification code."
+      submitLabel="Send code"
+      isPending={resendVerification.isPending}
+      onSubmit={(values) => resendVerification.mutate(values)}
     >
-      <EmailForm
-        submitLabel="Send Verification Code"
-        isPending={resendVerification.isPending}
-        onSubmit={(values) => resendVerification.mutate(values)}
-      />
-    </AuthCard>
+      <AuthPrompt
+        text="Already have a code?"
+        to="/verify"
+        state={VERIFICATION_STATE}
+      >
+        Enter it
+      </AuthPrompt>
+    </EmailForm>
   );
 }

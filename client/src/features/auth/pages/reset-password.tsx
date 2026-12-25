@@ -4,8 +4,9 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/ui/field";
 import { useResetPassword } from "../api";
-import { AuthCard } from "../components/auth-card";
-import { CardSubmitButton } from "../components/card-submit-button";
+import { SubmitButton } from "../components/auth-button";
+import { AuthHeading } from "../components/auth-heading";
+import { AuthPrompt } from "../components/auth-link";
 import { TextField } from "../components/text-field";
 import { resetPasswordSchema } from "../schemas";
 
@@ -27,31 +28,33 @@ export default function ResetPasswordPage() {
   });
 
   return (
-    <AuthCard
-      title="Reset Password"
-      description="Enter your new password to reset your account password."
-    >
-      <form noValidate onSubmit={onSubmit}>
-        <FieldGroup>
-          <TextField
-            label="New Password"
-            type="password"
-            autoComplete="new-password"
-            error={formState.errors.password?.message}
-            {...register("password")}
-          />
-          <TextField
-            label="Confirm Password"
-            type="password"
-            autoComplete="new-password"
-            error={formState.errors.confirmPassword?.message}
-            {...register("confirmPassword")}
-          />
-          <CardSubmitButton disabled={resetPassword.isPending}>
-            {resetPassword.isPending ? "Resetting..." : "Reset Password"}
-          </CardSubmitButton>
-        </FieldGroup>
-      </form>
-    </AuthCard>
+    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-6">
+      <AuthHeading
+        title="Set a new password"
+        description="Enter a new password for your account."
+      />
+      <FieldGroup className="gap-4.5">
+        <TextField
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          error={formState.errors.password?.message}
+          {...register("password")}
+        />
+        <TextField
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          error={formState.errors.confirmPassword?.message}
+          {...register("confirmPassword")}
+        />
+      </FieldGroup>
+      <SubmitButton disabled={resetPassword.isPending}>
+        {resetPassword.isPending ? "Resetting..." : "Reset password"}
+      </SubmitButton>
+      <AuthPrompt text="Changed your mind?" to="/login">
+        Back to log in
+      </AuthPrompt>
+    </form>
   );
 }

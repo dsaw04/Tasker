@@ -13,12 +13,11 @@ interface AppShellProps {
   className?: string;
 }
 
-/** Wraps every signed-in page. `data-theme` selects their palette. */
+/** Wraps every signed-in page. */
 export function AppShell({ children, className }: AppShellProps) {
   return (
     <MotionConfig reducedMotion="user" transition={DEFAULT_TRANSITION}>
       <div
-        data-theme="app"
         className={cn(
           "flex w-full flex-col lg:flex-row lg:items-start",
           className

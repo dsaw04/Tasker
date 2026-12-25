@@ -80,7 +80,7 @@ describe("routes", () => {
     });
     const router = renderApp();
 
-    await screen.findByRole("heading", { name: "Welcome back," });
+    await screen.findByRole("heading", { name: "Welcome back" });
     expect(router.state.location.pathname).toBe("/login");
   });
 
@@ -88,7 +88,7 @@ describe("routes", () => {
     fakeApi({});
     const router = renderApp("/verify");
 
-    await screen.findByRole("heading", { name: "Welcome back," });
+    await screen.findByRole("heading", { name: "Welcome back" });
     expect(router.state.location.pathname).toBe("/login");
   });
 
