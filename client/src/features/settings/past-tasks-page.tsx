@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { CircleCheck, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
@@ -10,10 +11,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { useAccount } from "./api";
 import { PastTaskRow } from "./components/past-task-row";
 import { SettingsHeading } from "./components/settings-heading";
-import { showMockToast } from "./mock-data";
-import { RETENTIONS, usePastTasks, type Outcome } from "./past-tasks";
+import { pastTasksQuery, RETENTIONS, type Outcome } from "./past-tasks";
 
 const OUTCOMES = [
   { value: "completed", label: "Completed" },
@@ -21,17 +22,13 @@ const OUTCOMES = [
 ] as const;
 
 export default function PastTasksPage() {
-  const { pastTasks, setPastTasks, retention } = usePastTasks();
+  const { data: pastTasks } = useSuspenseQuery(pastTasksQuery);
+  const retention = useAccount().settings.taskRetention;
   const [outcome, setOutcome] = useState<Outcome>("completed");
   const tasks = pastTasks.filter((task) => task.outcome === outcome);
   const retentionLabel = RETENTIONS.find(
     ({ value }) => value === retention
   )!.label.toLowerCase();
-
-  const remove = (id: string, message: string) => {
-    setPastTasks(pastTasks.filter((task) => task.id !== id));
-    showMockToast(message);
-  };
 
   return (
     <>
@@ -74,16 +71,7 @@ export default function PastTasksPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: 32, transition: { duration: 0.2 } }}
                 >
-                  <PastTaskRow
-                    task={task}
-                    retention={retention}
-                    onRestore={() =>
-                      remove(task.id, `Restored “${task.description}”`)
-                    }
-                    onDelete={() =>
-                      remove(task.id, `Deleted “${task.description}”`)
-                    }
-                  />
+                  <PastTaskRow task={task} retention={retention} />
                 </motion.li>
               ))}
             </AnimatePresence>

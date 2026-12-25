@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Flame } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { streakQuery } from "../api";
+import { BurningFlame } from "./burning-flame";
+import { StreakPoints, StreakSparks } from "./streak-gain";
 
 /** The flame changes colour as the streak grows. */
 const getFlameColor = (streak: number) => {
@@ -13,32 +15,38 @@ const getFlameColor = (streak: number) => {
   return "text-blue-600";
 };
 
-export function StreakDisplay() {
-  const { data: streak, error, refetch } = useQuery(streakQuery);
+function Streak({ streak }: { streak: number }) {
+  const [shown, setShown] = useState({ streak, gain: 0 });
+  if (streak !== shown.streak) {
+    setShown({ streak, gain: streak - shown.streak });
+  }
+  // Not when the page opens, or when the streak is reset.
+  const hasGained = shown.gain > 0;
+  const color = getFlameColor(streak);
 
-  if (streak !== undefined) {
-    return (
-      <div
-        className="relative flex items-center gap-1.5 text-[17px] font-semibold tabular-nums"
-        role="img"
-        aria-label={`Streak: ${streak}`}
-      >
-        {/* Keyed by the streak, so both animate again when it changes. */}
+  return (
+    <div
+      className="relative flex items-center gap-1.5 text-[17px] font-semibold tabular-nums"
+      role="img"
+      aria-label={`Streak: ${streak}`}
+    >
+      {/* Keyed by the streak, so everything animates again when it changes. */}
+      <span key={streak} className={cn("relative", color)}>
         <motion.span
-          key={streak}
-          className="origin-bottom"
+          className="block origin-bottom"
           initial={{ scale: 1.6, rotate: -14 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: "spring", stiffness: 320, damping: 11 }}
         >
-          <Flame
-            className={cn("size-5", getFlameColor(streak))}
-            strokeWidth={1.9}
-          />
+          <BurningFlame />
         </motion.span>
+        {hasGained && <StreakSparks />}
+      </span>
+      <span className="relative">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={streak}
+            className="block"
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -14 }}
@@ -46,9 +54,18 @@ export function StreakDisplay() {
             {streak}
           </motion.span>
         </AnimatePresence>
-      </div>
-    );
-  }
+        {hasGained && (
+          <StreakPoints key={streak} points={shown.gain} className={color} />
+        )}
+      </span>
+    </div>
+  );
+}
+
+export function StreakDisplay() {
+  const { data: streak, error, refetch } = useQuery(streakQuery);
+
+  if (streak !== undefined) return <Streak streak={streak} />;
 
   if (error) {
     return (

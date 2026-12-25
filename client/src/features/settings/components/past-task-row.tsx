@@ -2,6 +2,7 @@ import { RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "@/components/icon-button";
 import { getDueDay } from "@/features/tasks/calendar-days";
+import { useDeletePastTask, useRestoreTask } from "../api";
 import {
   getDaysLeft,
   getDeletionLabel,
@@ -13,18 +14,17 @@ import { SettingsDialog } from "./settings-dialog";
 interface PastTaskRowProps {
   task: PastTask;
   retention: Retention;
-  onRestore: () => void;
-  onDelete: () => void;
 }
 
-export function PastTaskRow({
-  task,
-  retention,
-  onRestore,
-  onDelete,
-}: PastTaskRowProps) {
+export function PastTaskRow({ task, retention }: PastTaskRowProps) {
+  const restoreTask = useRestoreTask(task);
+  const deleteTask = useDeletePastTask(task);
+  // Also once it succeeded, while the row moves out of the list.
+  const isLeaving = [restoreTask, deleteTask].some(
+    ({ isPending, isSuccess }) => isPending || isSuccess
+  );
   const [isDeleting, setIsDeleting] = useState(false);
-  const closedDay = getDueDay(task.closedAt, Date.now());
+  const closedDay = getDueDay(new Date(task.closedAt), Date.now());
   const deletionLabel = getDeletionLabel(getDaysLeft(task, retention));
 
   return (
@@ -51,7 +51,8 @@ export function PastTaskRow({
           size="icon-xl"
           label={`Restore ${task.description}`}
           tooltip="Restore"
-          onClick={onRestore}
+          disabled={isLeaving}
+          onClick={() => restoreTask.mutate()}
         >
           <RotateCcw className="size-4.5" strokeWidth={1.75} />
         </IconButton>
@@ -60,6 +61,7 @@ export function PastTaskRow({
           size="icon-xl"
           label={`Permanently delete ${task.description}`}
           tooltip="Delete now"
+          disabled={isLeaving}
           onClick={() => setIsDeleting(true)}
         >
           <Trash2 className="size-4.5" strokeWidth={1.75} />
@@ -79,7 +81,7 @@ export function PastTaskRow({
         }
         confirmLabel="Delete"
         isDestructive
-        onConfirm={onDelete}
+        onConfirm={() => deleteTask.mutate()}
       />
     </div>
   );

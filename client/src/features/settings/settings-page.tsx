@@ -17,10 +17,10 @@ export default function SettingsPage() {
         // The sidebar has this link too.
         backClassName="lg:hidden"
       />
-      {SHOWS_PREVIEWS && <ProfileSection />}
+      <ProfileSection />
       <AppearanceSection />
       <TasksSection />
-      {SHOWS_PREVIEWS && <NotificationsSection />}
+      <NotificationsSection />
       {SHOWS_PREVIEWS && <CalendarSection />}
       <AccountSection />
     </>

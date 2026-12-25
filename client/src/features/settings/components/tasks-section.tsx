@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { toast } from "sonner";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZES } from "@/features/tasks/task-view";
@@ -9,14 +10,12 @@ import {
   useDefaultSort,
   usePageSize,
 } from "@/features/tasks/use-preferences";
-import { showMockToast } from "../mock-data";
 import {
-  getDaysLeft,
-  RETENTIONS,
-  usePastTasks,
-  type Retention,
-} from "../past-tasks";
-import { SHOWS_PREVIEWS } from "../previews";
+  useAccount,
+  useCountExpiredTasks,
+  useUpdateSettings,
+} from "../api";
+import { RETENTIONS, type Retention } from "../past-tasks";
 import { SettingsDialog } from "./settings-dialog";
 import { SettingRow, SettingsSection } from "./settings-section";
 import { SettingsSelect } from "./settings-select";
@@ -41,23 +40,25 @@ const SEGMENTED_CLASS = "flex-none bg-muted md:w-58";
 const RETENTION_LABEL = "Permanently delete completed and deleted tasks";
 
 function RetentionSetting() {
-  const { pastTasks, setPastTasks, retention, setRetention } = usePastTasks();
+  const retention = useAccount().settings.taskRetention;
+  const updateSettings = useUpdateSettings();
+  const countExpired = useCountExpiredTasks();
   const [isAsking, setIsAsking] = useState(false);
   /** The choice that would delete tasks, and how many. */
   const [pending, setPending] = useState({ retention, count: 0 });
   const countLabel = pending.count === 1 ? "1 task" : `${pending.count} tasks`;
 
-  const change = (next: Retention) => {
-    const count = pastTasks.filter(
-      (task) => getDaysLeft(task, next) <= 0
-    ).length;
-    if (count === 0) {
-      setRetention(next);
-      return;
-    }
-    setPending({ retention: next, count });
-    setIsAsking(true);
-  };
+  const change = (next: Retention) =>
+    countExpired.mutate(next, {
+      onSuccess: (count) => {
+        if (count === 0) {
+          updateSettings.mutate({ taskRetention: next });
+          return;
+        }
+        setPending({ retention: next, count });
+        setIsAsking(true);
+      },
+    });
 
   return (
     <SettingRow isStacked label={RETENTION_LABEL}>
@@ -74,13 +75,12 @@ function RetentionSetting() {
         description={`${countLabel} will be permanently deleted. You can't undo this.`}
         confirmLabel={`Delete ${countLabel}`}
         isDestructive
-        onConfirm={() => {
-          setRetention(pending.retention);
-          setPastTasks(
-            pastTasks.filter((task) => getDaysLeft(task, pending.retention) > 0)
-          );
-          showMockToast(`Deleted ${countLabel}`);
-        }}
+        onConfirm={() =>
+          updateSettings.mutate(
+            { taskRetention: pending.retention },
+            { onSuccess: () => toast.success(`Deleted ${countLabel}`) }
+          )
+        }
       />
     </SettingRow>
   );
@@ -93,7 +93,7 @@ export function TasksSection() {
 
   return (
     <SettingsSection id="tasks">
-      {SHOWS_PREVIEWS && <RetentionSetting />}
+      <RetentionSetting />
       <SettingRow isStacked label="Tasks per page">
         <SegmentedControl
           label="Tasks per page"
@@ -127,24 +127,22 @@ export function TasksSection() {
           className={SEGMENTED_CLASS}
         />
       </SettingRow>
-      {SHOWS_PREVIEWS && (
-        <div className="border-t">
-          <Button
-            asChild
-            variant="ghost"
-            size="xl"
-            className="-mx-3 flex h-15 justify-between gap-4 border-0 px-3"
-          >
-            <Link to="/settings/past-tasks">
-              Completed and deleted tasks
-              <ChevronRight
-                className="text-muted-foreground"
-                strokeWidth={1.75}
-              />
-            </Link>
-          </Button>
-        </div>
-      )}
+      <div className="border-t">
+        <Button
+          asChild
+          variant="ghost"
+          size="xl"
+          className="-mx-3 flex h-15 justify-between gap-4 border-0 px-3"
+        >
+          <Link to="/settings/past-tasks">
+            Completed and deleted tasks
+            <ChevronRight
+              className="text-muted-foreground"
+              strokeWidth={1.75}
+            />
+          </Link>
+        </Button>
+      </div>
     </SettingsSection>
   );
 }

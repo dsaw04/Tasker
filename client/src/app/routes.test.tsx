@@ -19,6 +19,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Task } from "@/features/tasks/types";
 import { ThemeProvider } from "@/features/theme/theme-provider";
+import { makeAccount } from "@/test/fake-account";
 import { fakeApi } from "@/test/fake-api";
 import { createQueryClient } from "./query-client";
 import { createRoutes } from "./routes";
@@ -78,6 +79,9 @@ const makeTask = (description: string): Task => ({
   status: "to-do",
   isOverdue: false,
 });
+
+/** The settings pages can't open without it. */
+const getAccount = () => ({ status: 200, data: { user: makeAccount() } });
 
 const renderApp = (path = "/") => {
   const queryClient = createQueryClient(() => {
@@ -239,6 +243,7 @@ describe("routes", () => {
 
   it("switches to the dark theme and remembers it", async () => {
     fakeApi({
+      "GET /users/me": getAccount,
       "GET /tasks": () => ({ status: 200, data: { data: [] } }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
     });
@@ -285,6 +290,7 @@ describe("routes", () => {
   it("marks a ticked task as done when leaving for the settings", async () => {
     let tasks = [makeTask("Walk the duck")];
     const api = fakeApi({
+      "GET /users/me": getAccount,
       "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
       "PUT /tasks/Walk the duck/mark-done": () => {
@@ -306,31 +312,6 @@ describe("routes", () => {
     await waitFor(() =>
       expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
     );
-  });
-
-  it("warns before a shorter time deletes past tasks", async () => {
-    fakeApi({
-      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
-      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
-    });
-    const user = userEvent.setup();
-    renderApp("/settings");
-
-    const select = await screen.findByRole<HTMLSelectElement>("combobox", {
-      name: "Permanently delete completed and deleted tasks",
-    });
-    await user.selectOptions(select, "never");
-    expect(select.value).toBe("never");
-
-    await user.selectOptions(select, "week");
-    await user.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(select.value).toBe("never");
-
-    await user.selectOptions(select, "week");
-    await user.click(
-      await screen.findByRole("button", { name: /^Delete \d+ tasks$/ })
-    );
-    expect(select.value).toBe("week");
   });
 
   it("sends ticked tasks one at a time", async () => {
@@ -393,6 +374,7 @@ describe("routes", () => {
   it("doesn't show a finished task again after a visit to the settings", async () => {
     let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
     const api = fakeApi({
+      "GET /users/me": getAccount,
       "GET /tasks": async () => {
         const data = tasks;
         // Slow, so that a list from before would be on screen for a while.

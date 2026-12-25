@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   getMockCalendarState,
-  MOCK_USER,
+  MOCK_EMAIL,
   showMockToast,
   type CalendarState,
 } from "../mock-data";
@@ -159,7 +159,7 @@ export function CalendarSection() {
     on: (
       <>
         <Connection
-          label={MOCK_USER.email}
+          label={MOCK_EMAIL}
           description={
             isSyncing ? "Last synced 2 min ago" : "Sync is turned off"
           }

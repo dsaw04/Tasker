@@ -119,11 +119,11 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
             title="Delete task"
             description={
               <>
-                This permanently deletes{" "}
                 <strong className="font-medium wrap-anywhere text-foreground">
                   {task.description}
-                </strong>
-                . Are you sure?
+                </strong>{" "}
+                will move to your deleted tasks. You can restore it from the
+                settings.
               </>
             }
             confirmLabel="Delete"

@@ -5,6 +5,8 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/query-client";
 import { ThemeProvider } from "@/features/theme/theme-provider";
+import { makeAccount } from "@/test/fake-account";
+import { accountQuery } from "./api";
 import SettingsPage from "./settings-page";
 
 vi.mock("./previews", () => ({ SHOWS_PREVIEWS: false }));
@@ -15,10 +17,12 @@ vi.stubGlobal("matchMedia", () => ({
 }));
 afterEach(cleanup);
 
-it("only has the settings that work outside of development", () => {
+it("hides the Google Calendar mockup outside of development", () => {
   const router = createMemoryRouter([{ path: "/", Component: SettingsPage }]);
+  const queryClient = createQueryClient(() => {});
+  queryClient.setQueryData(accountQuery.queryKey, makeAccount());
   render(
-    <QueryClientProvider client={createQueryClient(() => {})}>
+    <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <RouterProvider router={router} />
       </ThemeProvider>
@@ -27,11 +31,12 @@ it("only has the settings that work outside of development", () => {
 
   const headings = screen.getAllByRole("heading", { level: 2 });
   expect(headings.map(({ textContent }) => textContent)).toEqual([
+    "Profile",
     "Appearance",
     "Tasks",
+    "Notifications",
     "Account",
   ]);
   expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
   expect(screen.queryByText(/alex/i)).toBeNull();
-  expect(screen.queryByText(/delete/i)).toBeNull();
 });

@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { pastTasksQuery } from "@/features/settings/past-tasks";
 import { streakQuery } from "@/features/streak/api";
 import { apiClient } from "@/lib/api-client";
 import { getErrorStatus } from "@/lib/api-error";
@@ -46,14 +47,15 @@ const useTaskMutation = <TVariables>(
     },
     // Also refresh when the server rejects an edit: the list is often stale.
     // Without an answer the session or the connection is gone, so don't wait.
-    onSettled: (_data, error) =>
-      error && getErrorStatus(error) === undefined
-        ? undefined
-        : queryClient.invalidateQueries({
-            queryKey: tasksQuery.queryKey,
-            // The settings show the streak too, without the tasks.
-            refetchType: "all",
-          }),
+    onSettled: (_data, error) => {
+      if (error && getErrorStatus(error) === undefined) return;
+      void queryClient.invalidateQueries({ queryKey: pastTasksQuery.queryKey });
+      return queryClient.invalidateQueries({
+        queryKey: tasksQuery.queryKey,
+        // The settings show the streak too, without the tasks.
+        refetchType: "all",
+      });
+    },
   });
 };
 
