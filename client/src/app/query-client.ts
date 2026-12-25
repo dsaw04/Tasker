@@ -28,6 +28,8 @@ export const createQueryClient = (onSessionExpired: () => void) =>
         staleTime: 30_000,
         retry: shouldRetry,
       },
+      // Try even when offline: an error is better than waiting without a word.
+      mutations: { networkMode: "always" },
     },
     queryCache: new QueryCache({
       onError: (error, query) => {

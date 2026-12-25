@@ -5,6 +5,7 @@ import { NotificationsSection } from "./components/notifications-section";
 import { ProfileSection } from "./components/profile-section";
 import { SettingsHeading } from "./components/settings-heading";
 import { TasksSection } from "./components/tasks-section";
+import { SHOWS_PREVIEWS } from "./previews";
 
 export default function SettingsPage() {
   return (
@@ -16,11 +17,11 @@ export default function SettingsPage() {
         // The sidebar has this link too.
         backClassName="lg:hidden"
       />
-      <ProfileSection />
+      {SHOWS_PREVIEWS && <ProfileSection />}
       <AppearanceSection />
       <TasksSection />
-      <NotificationsSection />
-      <CalendarSection />
+      {SHOWS_PREVIEWS && <NotificationsSection />}
+      {SHOWS_PREVIEWS && <CalendarSection />}
       <AccountSection />
     </>
   );

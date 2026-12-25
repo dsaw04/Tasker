@@ -10,4 +10,7 @@ export const streakQuery = queryOptions({
     );
     return response.data.streak;
   },
+  // Follows the tasks instead, see `tasksQuery`.
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 });

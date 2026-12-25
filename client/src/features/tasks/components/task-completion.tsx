@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMarkTaskDone } from "../api";
 import type { Task } from "../types";
@@ -6,6 +6,18 @@ import type { Task } from "../types";
 /** Long enough to see the task being struck through. */
 const HIDE_DELAY_MS = 550;
 const UNDO_DELAY_MS = 5000;
+/** How long before its due time the server should hear about a task. */
+const DUE_MARGIN_MS = 1500;
+
+/**
+ * A task that isn't done by its due time resets the streak, so there is less
+ * time to undo when that is close.
+ */
+const getUndoDelay = ({ date }: Task) => {
+  const timeLeft = new Date(date).getTime() - Date.now();
+  if (timeLeft <= 0) return UNDO_DELAY_MS;
+  return Math.min(UNDO_DELAY_MS, Math.max(0, timeLeft - DUE_MARGIN_MS));
+};
 
 interface TaskCompletionProps {
   task: Task;
@@ -25,6 +37,7 @@ export function TaskCompletion({
   onSettled,
 }: TaskCompletionProps) {
   const { _id: taskId, description } = task;
+  const [undoDelay] = useState(() => getUndoDelay(task));
   const { mutate } = useMarkTaskDone(taskId);
   const isCommitted = useRef(false);
   const isUndone = useRef(false);
@@ -40,7 +53,7 @@ export function TaskCompletion({
       mutate(undefined, { onSettled: () => onSettled(taskId) });
     };
 
-    if (isUrgent) {
+    if (isUrgent || undoDelay === 0) {
       commit();
       return;
     }
@@ -63,21 +76,32 @@ export function TaskCompletion({
       commit();
     };
 
-    // Closing the tab would lose the tick, and this is the last reliable event.
+    // Closing the tab would lose the tick, and these are the last events.
     const commitWhenHidden = () => {
       if (document.visibilityState === "hidden") commitAndClose();
     };
     document.addEventListener("visibilitychange", commitWhenHidden);
+    window.addEventListener("pagehide", commitAndClose);
     const hideTimer = setTimeout(() => onHide(taskId), HIDE_DELAY_MS);
-    const commitTimer = setTimeout(commitAndClose, UNDO_DELAY_MS);
+    const commitTimer = setTimeout(commitAndClose, undoDelay);
 
     return () => {
       document.removeEventListener("visibilitychange", commitWhenHidden);
+      window.removeEventListener("pagehide", commitAndClose);
       clearTimeout(hideTimer);
       clearTimeout(commitTimer);
       toast.dismiss(toastId);
     };
-  }, [taskId, toastId, description, isUrgent, mutate, onHide, onSettled]);
+  }, [
+    taskId,
+    toastId,
+    description,
+    undoDelay,
+    isUrgent,
+    mutate,
+    onHide,
+    onSettled,
+  ]);
 
   // Going to another page ends the undo time as well, or the tick would be lost.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import axios, { isAxiosError } from "axios";
+import axios, { isAxiosError, type AxiosError } from "axios";
 
 declare module "axios" {
   export interface AxiosRequestConfig {
@@ -22,7 +22,14 @@ export class SessionExpiredError extends Error {
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   withCredentials: true,
+  // Unlike the default, this one can finish a request after the page is closed.
+  adapter: "fetch",
 });
+
+/** Expired, missing or, with a 403, a token that the server can't read. */
+const isTokenRejected = ({ response }: AxiosError<{ error?: string }>) =>
+  response?.status === 401 ||
+  (response?.status === 403 && response.data?.error === "Invalid token");
 
 let pendingRefresh: Promise<void> | null = null;
 
@@ -43,7 +50,7 @@ const refreshSession = () => {
 apiClient.interceptors.response.use(undefined, async (error: unknown) => {
   if (
     !isAxiosError(error) ||
-    error.response?.status !== 401 ||
+    !isTokenRejected(error) ||
     !error.config ||
     error.config.skipSessionRefresh
   ) {

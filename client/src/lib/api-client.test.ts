@@ -66,6 +66,33 @@ describe("session refresh", () => {
     }
   );
 
+  it("replaces a token that the server can't read", async () => {
+    let isSessionFresh = false;
+    fakeApi({
+      "GET /tasks": () =>
+        isSessionFresh
+          ? { status: 200, data: "ok" }
+          : { status: 403, data: { error: "Invalid token" } },
+      "POST /users/refresh": () => {
+        isSessionFresh = true;
+        return { status: 200 };
+      },
+    });
+
+    expect((await apiClient.get("/tasks")).data).toBe("ok");
+  });
+
+  it("leaves other 403s alone", async () => {
+    const api = fakeApi({
+      "POST /task": () => ({ status: 403, data: { message: "Limit" } }),
+    });
+
+    await expect(apiClient.post("/task")).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+    expect(api.count("POST /users/refresh")).toBe(0);
+  });
+
   it("doesn't treat a server outage during the refresh as signed out", async () => {
     fakeApi({
       "GET /tasks": () => ({ status: 401 }),

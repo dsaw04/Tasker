@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,24 +12,40 @@ import {
 import { useCreateTask } from "../api";
 import { TaskForm } from "./task-form";
 
-export function CreateTaskDialog() {
+/** Opens the dialog of the `CreateTaskDialog` around it. */
+export function CreateTaskButton() {
+  return (
+    <DialogTrigger asChild>
+      <Button
+        size="xl"
+        className="group/add hover:bg-primary-hover active:scale-[0.98] max-md:h-13 max-md:flex-1"
+      >
+        <Plus
+          strokeWidth={1.75}
+          className="transition-transform duration-300 group-hover/add:rotate-90"
+        />
+        Add task
+      </Button>
+    </DialogTrigger>
+  );
+}
+
+interface CreateTaskDialogProps {
+  /** Has a `CreateTaskButton` somewhere. */
+  children: ReactNode;
+}
+
+/**
+ * Goes around the whole page, so that the dialog and what was typed in it stay
+ * when the button moves to another place, e.g. after turning a phone.
+ */
+export function CreateTaskDialog({ children }: CreateTaskDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const createTask = useCreateTask();
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button
-          size="xl"
-          className="group/add hover:bg-primary-hover active:scale-[0.98] max-md:h-13 max-md:flex-1"
-        >
-          <Plus
-            strokeWidth={1.75}
-            className="transition-transform duration-300 group-hover/add:rotate-90"
-          />
-          Add task
-        </Button>
-      </DialogTrigger>
+      {children}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a task</DialogTitle>

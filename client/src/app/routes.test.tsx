@@ -1,4 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -9,6 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AxiosError } from "axios";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -32,18 +37,37 @@ beforeAll(() => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
   Element.prototype.setPointerCapture = () => {};
   vi.stubGlobal("scrollTo", () => {});
-  vi.stubGlobal("matchMedia", () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return matchingQueries.has(query);
+    },
+    addEventListener: (_type: string, listener: QueryListener) =>
+      queryListeners.set(listener, query),
+    removeEventListener: (_type: string, listener: QueryListener) =>
+      queryListeners.delete(listener),
     addListener() {},
     removeListener() {},
   }));
 });
 
+/** The media queries that match. None do at first, which makes it a phone. */
+const matchingQueries = new Set<string>();
+type QueryListener = (event: { matches: boolean }) => void;
+const queryListeners = new Map<QueryListener, string>();
+
+const startMatching = (query: string) => {
+  matchingQueries.add(query);
+  queryListeners.forEach((listenedQuery, listener) => {
+    if (listenedQuery === query) listener({ matches: true });
+  });
+};
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  matchingQueries.clear();
+  onlineManager.setOnline(true);
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
 
@@ -307,5 +331,177 @@ describe("routes", () => {
       await screen.findByRole("button", { name: /^Delete \d+ tasks$/ })
     );
     expect(select.value).toBe("week");
+  });
+
+  it("sends ticked tasks one at a time", async () => {
+    let tasks = [makeTask("One"), makeTask("Two"), makeTask("Three")];
+    let open = 0;
+    let mostOpen = 0;
+    const markDone = (name: string) => async () => {
+      open += 1;
+      mostOpen = Math.max(mostOpen, open);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open -= 1;
+      tasks = tasks.filter(({ _id }) => _id !== name);
+      return { status: 200 };
+    };
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/One/mark-done": markDone("One"),
+      "PUT /tasks/Two/mark-done": markDone("Two"),
+      "PUT /tasks/Three/mark-done": markDone("Three"),
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+
+    for (const checkbox of await screen.findAllByRole("checkbox")) {
+      await user.click(checkbox);
+    }
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(tasks).toEqual([]);
+    expect(mostOpen).toBe(1);
+  });
+
+  it("tells the server in time about a task that is almost due", async () => {
+    const task = {
+      ...makeTask("Walk the duck"),
+      date: new Date(Date.now() + 1000).toISOString(),
+    };
+    let tasks = [task];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await waitFor(
+      () => expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1),
+      { timeout: 400 }
+    );
+  });
+
+  it("doesn't show a finished task again after a visit to the settings", async () => {
+    let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
+    const api = fakeApi({
+      "GET /tasks": async () => {
+        const data = tasks;
+        // Slow, so that a list from before would be on screen for a while.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return { status: 200, data: { data } };
+      },
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = tasks.slice(1);
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    const name = "Mark Walk the duck as done";
+    await user.click(await screen.findByRole("checkbox", { name }));
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await waitFor(() =>
+      expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
+    );
+    await user.click(screen.getByRole("link", { name: "Back to tasks" }));
+
+    await screen.findByRole("heading", { name: "Feed the duck" });
+    expect(screen.queryByRole("checkbox", { name })).toBeNull();
+  });
+
+  it("reads the streak only after the tasks when the user returns", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let streak = 12;
+    let isDue = false;
+    fakeApi({
+      "GET /tasks": async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (isDue) streak = 0;
+        return { status: 200, data: { data: [makeTask("Walk the duck")] } };
+      },
+      "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
+    });
+    renderApp();
+    await screen.findByLabelText("Streak: 12");
+
+    isDue = true;
+    act(() => focusManager.setFocused(false));
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    act(() => focusManager.setFocused(true));
+    await screen.findByLabelText("Streak: 0");
+  });
+
+  it("keeps the form open when the layout changes", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Walk");
+    act(() => startMatching("(min-width: 48rem)"));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Task description").value
+    ).toBe("Walk");
+  });
+
+  it("can undo a tick while the form is open", async () => {
+    const api = fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Feed");
+    await user.click(screen.getByText("Undo"));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Task description").value
+    ).toBe("Feed");
+    await user.keyboard("{Escape}");
+    await screen.findByRole("checkbox", { name: "Mark Walk the duck as done" });
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+  });
+
+  it("says so when a task can't be saved offline", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [makeTask("Walk the duck")] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /task/Walk the duck": (config) => {
+        throw new AxiosError("Network Error", "ERR_NETWORK", config);
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Walk the duck" })
+    );
+    act(() => onlineManager.setOnline(false));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
+
+    await screen.findByText(/Can't reach the server/);
+    await dialog.findByRole("button", { name: "Save changes" });
   });
 });

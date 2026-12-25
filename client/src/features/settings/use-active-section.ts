@@ -8,7 +8,7 @@ const JUMP_END_EVENTS = ["scrollend", "wheel", "touchstart", "pointerdown"];
 /** The section being read, to highlight in the sidebar. */
 export const useActiveSection = () => {
   const { hash, key } = useLocation();
-  const [active, setActive] = useState<SectionId>("profile");
+  const [active, setActive] = useState<SectionId>(SECTIONS[0].id);
   const isJumping = useRef(false);
 
   // A link always highlights its own section, also when the page is too short
@@ -32,7 +32,7 @@ export const useActiveSection = () => {
         const top = document.getElementById(id)?.getBoundingClientRect().top;
         return top !== undefined && top <= clientHeight * 0.35;
       });
-      setActive((isAtEnd ? SECTIONS.at(-1) : passed.at(-1))?.id ?? "profile");
+      setActive((isAtEnd ? SECTIONS.at(-1) : passed.at(-1))?.id ?? SECTIONS[0].id);
     };
 
     window.addEventListener("scroll", update, { passive: true });

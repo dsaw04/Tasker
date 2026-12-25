@@ -30,6 +30,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
           fontFamily: "inherit",
+          // An open dialog turns this off for the whole page.
+          pointerEvents: "auto",
         } as React.CSSProperties
       }
       toastOptions={{

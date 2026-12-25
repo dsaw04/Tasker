@@ -2,49 +2,58 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { streakQuery } from "@/features/streak/api";
-import { apiClient, SessionExpiredError } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { getErrorStatus } from "@/lib/api-error";
+import { sendInTurn } from "@/lib/in-turn";
 import type { Task, TaskInput } from "./types";
-
-export const tasksQuery = queryOptions({
-  queryKey: ["tasks"],
-  queryFn: async ({ signal }) => {
-    const response = await apiClient.get<{ data: Task[] }>("/tasks", {
-      signal,
-    });
-    return response.data.data;
-  },
-});
 
 /**
  * Fetching tasks makes the server reset the streak when something has become
  * overdue, so the streak is only worth reading once the tasks have loaded.
  */
-const refreshTasksAndStreak = async (queryClient: QueryClient) => {
-  await queryClient.invalidateQueries({ queryKey: tasksQuery.queryKey });
-  await queryClient.invalidateQueries({ queryKey: streakQuery.queryKey });
-};
+export const tasksQuery = queryOptions({
+  queryKey: ["tasks"],
+  queryFn: async ({ signal, client }) => {
+    const response = await apiClient.get<{ data: Task[] }>("/tasks", {
+      signal,
+    });
+    void client.invalidateQueries({ queryKey: streakQuery.queryKey });
+    return response.data.data;
+  },
+});
 
-/** Mutations stay pending until the refreshed list is in the cache. */
+/**
+ * Mutations stay pending until the refreshed list is in the cache.
+ * `removedTaskId` is the task that no longer exists after a success.
+ */
 const useTaskMutation = <TVariables>(
   mutationFn: (variables: TVariables) => Promise<unknown>,
-  successMessage: string
+  successMessage: string,
+  removedTaskId?: string
 ) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn,
     onSuccess: () => {
+      queryClient.setQueryData(tasksQuery.queryKey, (tasks) =>
+        tasks?.filter(({ _id }) => _id !== removedTaskId)
+      );
       toast.success(successMessage);
     },
-    // Also refresh after a failure: a rejected edit often means a stale list.
+    // Also refresh when the server rejects an edit: the list is often stale.
+    // Without an answer the session or the connection is gone, so don't wait.
     onSettled: (_data, error) =>
-      error instanceof SessionExpiredError
+      error && getErrorStatus(error) === undefined
         ? undefined
-        : refreshTasksAndStreak(queryClient),
+        : queryClient.invalidateQueries({
+            queryKey: tasksQuery.queryKey,
+            // The settings show the streak too, without the tasks.
+            refetchType: "all",
+          }),
   });
 };
 
@@ -63,11 +72,19 @@ export const useUpdateTask = (taskId: string) =>
 export const useDeleteTask = (taskId: string) =>
   useTaskMutation<void>(
     () => apiClient.delete(`/task/${taskId}`),
-    "Task deleted successfully!"
+    "Task deleted successfully!",
+    taskId
   );
 
 export const useMarkTaskDone = (taskId: string) =>
   useTaskMutation<void>(
-    () => apiClient.put(`/tasks/${taskId}/mark-done`),
-    "Task marked as done successfully!"
+    // Together, they would overwrite each other's change of the streak.
+    () =>
+      sendInTurn(() =>
+        apiClient.put(`/tasks/${taskId}/mark-done`, undefined, {
+          fetchOptions: { keepalive: true },
+        })
+      ),
+    "Task marked as done successfully!",
+    taskId
   );

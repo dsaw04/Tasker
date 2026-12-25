@@ -4,6 +4,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLogout } from "@/features/auth/api";
 import { getMockHasPassword, MOCK_USER, showMockToast } from "../mock-data";
+import { SHOWS_PREVIEWS } from "../previews";
 import { PasswordDialog } from "./password-dialog";
 import { SettingsButton } from "./settings-button";
 import { SettingsDialog } from "./settings-dialog";
@@ -58,31 +59,37 @@ function DeleteAccountSetting() {
   );
 }
 
-export function AccountSection() {
+function PasswordSetting() {
   const [params] = useSearchParams();
   const hasPassword = getMockHasPassword(params);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
-  // The only thing in this section that is real.
+
+  return (
+    <SettingRow
+      label="Password"
+      description={hasPassword ? undefined : "You log in with Google."}
+    >
+      <SettingsButton
+        tone="outline"
+        onClick={() => setIsChangingPassword(true)}
+      >
+        {hasPassword ? "Change password" : "Set a password"}
+      </SettingsButton>
+      <PasswordDialog
+        hasPassword={hasPassword}
+        isOpen={isChangingPassword}
+        onOpenChange={setIsChangingPassword}
+      />
+    </SettingRow>
+  );
+}
+
+export function AccountSection() {
   const logout = useLogout();
 
   return (
     <SettingsSection id="account">
-      <SettingRow
-        label="Password"
-        description={hasPassword ? undefined : "You log in with Google."}
-      >
-        <SettingsButton
-          tone="outline"
-          onClick={() => setIsChangingPassword(true)}
-        >
-          {hasPassword ? "Change password" : "Set a password"}
-        </SettingsButton>
-        <PasswordDialog
-          hasPassword={hasPassword}
-          isOpen={isChangingPassword}
-          onOpenChange={setIsChangingPassword}
-        />
-      </SettingRow>
+      {SHOWS_PREVIEWS && <PasswordSetting />}
       <SettingRow label="Log out">
         <SettingsButton
           tone="outline"
@@ -92,7 +99,7 @@ export function AccountSection() {
           Log out
         </SettingsButton>
       </SettingRow>
-      <DeleteAccountSetting />
+      {SHOWS_PREVIEWS && <DeleteAccountSetting />}
     </SettingsSection>
   );
 }

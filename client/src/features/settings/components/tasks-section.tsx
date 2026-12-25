@@ -16,6 +16,7 @@ import {
   usePastTasks,
   type Retention,
 } from "../past-tasks";
+import { SHOWS_PREVIEWS } from "../previews";
 import { SettingsDialog } from "./settings-dialog";
 import { SettingRow, SettingsSection } from "./settings-section";
 import { SettingsSelect } from "./settings-select";
@@ -92,7 +93,7 @@ export function TasksSection() {
 
   return (
     <SettingsSection id="tasks">
-      <RetentionSetting />
+      {SHOWS_PREVIEWS && <RetentionSetting />}
       <SettingRow isStacked label="Tasks per page">
         <SegmentedControl
           label="Tasks per page"
@@ -126,22 +127,24 @@ export function TasksSection() {
           className={SEGMENTED_CLASS}
         />
       </SettingRow>
-      <div className="border-t">
-        <Button
-          asChild
-          variant="ghost"
-          size="xl"
-          className="-mx-3 flex h-15 justify-between gap-4 border-0 px-3"
-        >
-          <Link to="/settings/past-tasks">
-            Completed and deleted tasks
-            <ChevronRight
-              className="text-muted-foreground"
-              strokeWidth={1.75}
-            />
-          </Link>
-        </Button>
-      </div>
+      {SHOWS_PREVIEWS && (
+        <div className="border-t">
+          <Button
+            asChild
+            variant="ghost"
+            size="xl"
+            className="-mx-3 flex h-15 justify-between gap-4 border-0 px-3"
+          >
+            <Link to="/settings/past-tasks">
+              Completed and deleted tasks
+              <ChevronRight
+                className="text-muted-foreground"
+                strokeWidth={1.75}
+              />
+            </Link>
+          </Button>
+        </div>
+      )}
     </SettingsSection>
   );
 }
