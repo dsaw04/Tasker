@@ -36,9 +36,15 @@ Tasker is a task management and productivity application designed to help users 
 
 ### Frontend
 
-- React with TypeScript
+- React 19 with TypeScript
 
-- Tailwind CSS for styling
+- React Router for routing and route loaders
+
+- TanStack Query for server state
+
+- Tailwind CSS and shadcn/ui for styling and components
+
+- React Hook Form and Zod for forms
 
 - Deployment & CI/CD
 
@@ -55,6 +61,10 @@ Tasker/
 ├── client/                 # Frontend (React)
 │   ├── public/             # Static assets
 │   ├── src/                # Application source code
+│   │   ├── app/            # Router, query client and app shell
+│   │   ├── features/       # Auth, tasks and streak
+│   │   ├── components/     # Shared components (ui/ is shadcn/ui)
+│   │   ├── lib/            # API client and helpers
 ├── server/                 # Backend (Node.js)
 │   ├── models/             # Database schemas
 │   ├── routes/             # API endpoints
