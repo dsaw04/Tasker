@@ -2,7 +2,7 @@ import ClosedEvent from "../models/closedEventModel.js";
 import PastTask from "../models/pastTaskModel.js";
 import Task from "../models/taskModel.js";
 import User from "../models/userModel.js";
-import { incrementUserStreak } from "./userMetricUtils.js";
+import { decrementUserStreak, incrementUserStreak } from "./userMetricUtils.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -41,8 +41,7 @@ export const closeTask = async (task, outcome) => {
   const user = await User.findById(task.user, "settings.taskRetention");
   const retentionMs = RETENTION_MS[user?.settings.taskRetention ?? "month"];
   const closedAt = new Date();
-  const earnsPoint =
-    outcome === "completed" && !task.isOverdue && !task.isCountedInStreak;
+  const earnsPoint = outcome === "completed" && !task.isOverdue;
 
   await PastTask.updateOne(
     { _id: task._id },
@@ -55,7 +54,7 @@ export const closeTask = async (task, outcome) => {
         user: task.user,
         outcome,
         closedAt,
-        isCountedInStreak: earnsPoint || task.isCountedInStreak,
+        isCountedInStreak: earnsPoint,
         googleEvent: task.googleEvent,
         expiresAt:
           retentionMs === null
@@ -76,8 +75,8 @@ export const closeTask = async (task, outcome) => {
 };
 
 /**
- * Puts a past task back in the list. Throws a duplicate key error if there is
- * the same task at the same time.
+ * Puts a past task back in the list, and takes back the point it earned.
+ * Throws a duplicate key error if there is the same task at the same time.
  */
 export const restoreTask = async (pastTask) => {
   const { _id, description, notes, date, status, user, googleEvent } =
@@ -91,13 +90,14 @@ export const restoreTask = async (pastTask) => {
     user,
     // Or the next fetch would see it as newly overdue and reset the streak.
     isOverdue: date < new Date(),
-    isCountedInStreak: pastTask.isCountedInStreak,
     googleEvent,
   });
   if (googleEvent) {
     await ClosedEvent.deleteOne({ user, eventId: googleEvent.id });
   }
-  await pastTask.deleteOne();
+  // As it is now: the streak can have been reset since it was read.
+  const removed = await PastTask.findOneAndDelete({ _id });
+  if (removed?.isCountedInStreak) await decrementUserStreak(user);
 };
 
 /**

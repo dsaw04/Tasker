@@ -1,3 +1,4 @@
+import { startOfMinute, subMinutes } from "date-fns";
 import { z } from "zod";
 import { joinDateTime } from "@/lib/dates";
 import { TASK_STATUSES } from "./types";
@@ -5,8 +6,15 @@ import { TASK_STATUSES } from "./types";
 const MAX_NOTES_LENGTH = 5000;
 
 /**
+ * The inputs have no seconds, so the current minute has always begun already.
+ * That one and the minute before it, in case the form was open for a while,
+ * mean "now".
+ */
+const getEarliestDate = () => subMinutes(startOfMinute(new Date()), 1);
+
+/**
  * @param unchangedDate Day and time of the task being edited. An overdue task
- * may keep its date, but any newly picked date has to be in the future.
+ * may keep its date, but any newly picked date has to be now or in the future.
  */
 export const createTaskFormSchema = (unchangedDate?: string) =>
   z
@@ -23,7 +31,7 @@ export const createTaskFormSchema = (unchangedDate?: string) =>
     .refine(
       ({ day, time }) => {
         const date = joinDateTime(day, time);
-        return date === unchangedDate || new Date(date) >= new Date();
+        return date === unchangedDate || new Date(date) >= getEarliestDate();
       },
       { path: ["day"], message: "Date cannot be in the past." }
     );

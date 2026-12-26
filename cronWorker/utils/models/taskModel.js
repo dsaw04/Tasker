@@ -55,10 +55,10 @@ const taskSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    // Restored after it was completed: finishing it again adds no second point.
-    isCountedInStreak: {
-      type: Boolean,
-      default: false,
+    // When the date was last picked. See handleOverdueTasks.
+    dateSetAt: {
+      type: Date,
+      default: Date.now,
     },
     // The Google Calendar event that the task was made from, and follows.
     googleEvent: {
