@@ -13,10 +13,21 @@ interface TaskListProps {
   now: number;
   isDone: (task: Task) => boolean;
   onDone: (task: Task) => void;
+  /** While choosing several tasks. */
+  selection?: {
+    isSelected: (task: Task) => boolean;
+    onToggle: (task: Task) => void;
+  };
 }
 
 /** Tasks slide in and out, and the ones below move up to fill the gap. */
-export function TaskList({ tasks, now, isDone, onDone }: TaskListProps) {
+export function TaskList({
+  tasks,
+  now,
+  isDone,
+  onDone,
+  selection,
+}: TaskListProps) {
   return (
     <ul className="relative not-empty:border-b">
       <AnimatePresence mode="popLayout">
@@ -50,6 +61,12 @@ export function TaskList({ tasks, now, isDone, onDone }: TaskListProps) {
                 hasDay={isNewDay}
                 isDone={isDone(task)}
                 onDone={onDone}
+                selection={
+                  selection && {
+                    isSelected: selection.isSelected(task),
+                    onToggle: () => selection.onToggle(task),
+                  }
+                }
               />
             </motion.li>
           );

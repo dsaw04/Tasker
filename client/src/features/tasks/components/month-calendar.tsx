@@ -66,7 +66,13 @@ const CLASS_NAMES = {
   day: "group/day flex flex-1 justify-center p-0",
   today: "",
   outside: "",
+  // The buttons fade themselves.
+  disabled: "",
 };
+
+interface MonthCalendarProps extends DayFilterProps {
+  isDisabled?: (day: Date) => boolean;
+}
 
 export function MonthCalendar({
   taskDays,
@@ -74,7 +80,8 @@ export function MonthCalendar({
   onSelect,
   shownDay,
   onShow,
-}: DayFilterProps) {
+  isDisabled,
+}: MonthCalendarProps) {
   return (
     <SlideOnChange value={startOfMonth(shownDay).getTime()} className="-mx-2">
       <Calendar
@@ -85,6 +92,7 @@ export function MonthCalendar({
         onMonthChange={onShow}
         selected={selectedDay ? getInitialDay(selectedDay) : undefined}
         onSelect={(date) => onSelect(date ? toDayKey(date) : null)}
+        disabled={isDisabled}
         modifiers={{ hasTasks: (date) => taskDays.has(toDayKey(date)) }}
         labels={{
           labelDayButton: (date) =>

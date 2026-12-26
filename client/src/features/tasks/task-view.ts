@@ -54,6 +54,15 @@ const isMissedInvite = ({ date, googleEvent }: Task, now: number) =>
   (googleEvent?.reply === "needsAction" || googleEvent?.reply === "declined") &&
   new Date(date).getTime() < now;
 
+/** E.g. `1 task` or `3 tasks`. */
+export const countTasks = (count: number) =>
+  `${count} ${count === 1 ? "task" : "tasks"}`;
+
+/** Everything but invites that are still open or were declined. */
+export const isSelectable = ({ isOverdue, googleEvent }: Task) =>
+  isOverdue ||
+  (googleEvent?.reply !== "needsAction" && googleEvent?.reply !== "declined");
+
 /** Applies the filters within a month or week, and re-evaluates which tasks are overdue at `now`. */
 export const getTaskView = (
   tasks: Task[],
@@ -85,6 +94,8 @@ export const getTaskView = (
   const page = Math.min(filters.page, pageCount);
 
   return {
+    /** Those on every page. */
+    allTasks: matches,
     tasks: matches.slice((page - 1) * pageSize, page * pageSize),
     page,
     pageCount,

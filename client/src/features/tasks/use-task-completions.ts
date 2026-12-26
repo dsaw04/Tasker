@@ -1,9 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Task } from "./types";
 
 interface Completion {
-  task: Task;
-  /** The ticked task stays on screen for a moment before it leaves the list. */
+  id: number;
+  /** One that was ticked, or several that were completed together. */
+  tasks: Task[];
+  /** Ticked tasks stay on screen for a moment before they leave the list. */
   isHidden: boolean;
 }
 
@@ -15,23 +17,27 @@ interface Completion {
 export const useTaskCompletions = () => {
   const [completions, setCompletions] = useState<Completion[]>([]);
 
-  const start = useCallback((task: Task) => {
-    setCompletions((current) => [...current, { task, isHidden: false }]);
+  const lastId = useRef(0);
+
+  const start = useCallback((tasks: Task[]) => {
+    lastId.current += 1;
+    const id = lastId.current;
+    setCompletions((current) => [...current, { id, tasks, isHidden: false }]);
   }, []);
 
-  const hide = useCallback((taskId: string) => {
+  const hide = useCallback((id: number) => {
     setCompletions((current) =>
       current.map((completion) =>
-        completion.task._id === taskId
+        completion.id === id
           ? { ...completion, isHidden: true }
           : completion
       )
     );
   }, []);
 
-  const remove = useCallback((taskId: string) => {
+  const remove = useCallback((id: number) => {
     setCompletions((current) =>
-      current.filter(({ task }) => task._id !== taskId)
+      current.filter((completion) => completion.id !== id)
     );
   }, []);
 

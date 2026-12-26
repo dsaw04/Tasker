@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  changeTasks,
   create,
   deleteTask,
   getAllTasks,
@@ -8,25 +9,22 @@ import {
   markDone,
 } from "../controllers/taskController.js";
 import { authenticateToken } from "../middlewares/authMiddleware.js";
-import { enforceGuestLimit } from "../middlewares/enforceGuestLimit.js";
+import { validateRequest } from "../middlewares/validateRequest.js";
+import { validateBulkChange } from "../validators/taskValidators.js";
 
 const router = express.Router();
 
-router.post("/task", authenticateToken, enforceGuestLimit("create"), create);
+router.post("/task", authenticateToken, create);
 router.get("/tasks", authenticateToken, getAllTasks);
 router.get("/search", authenticateToken, searchTasks);
-router.put(
-  "/task/:id",
-  authenticateToken,
-  enforceGuestLimit("update"),
-  updateTask
-);
+router.put("/task/:id", authenticateToken, updateTask);
 router.put("/tasks/:id/mark-done", authenticateToken, markDone);
-router.delete(
-  "/task/:id",
+router.post(
+  "/tasks/bulk",
   authenticateToken,
-  enforceGuestLimit("delete"),
-  deleteTask
+  validateRequest(validateBulkChange),
+  changeTasks
 );
+router.delete("/task/:id", authenticateToken, deleteTask);
 
 export default router;
