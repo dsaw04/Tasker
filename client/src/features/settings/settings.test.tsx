@@ -72,6 +72,7 @@ const openSettings = (
   } = {}
 ) => {
   let account = makeAccount(changes);
+  let streak = 4;
   const bodies: Record<string, unknown[]> = {};
   const save = (name: string, apply: (body: never) => void) =>
     ({ data }: { data?: string }) => {
@@ -84,7 +85,7 @@ const openSettings = (
 
   const api = fakeApi({
     "GET /tasks": () => ({ status: 200, data: { data: [] } }),
-    "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
     "GET /users/me": () => ({ status: 200, data: { user: account } }),
     "GET /calendar": () => ({ status: 200, data: { calendar } }),
     "POST /calendar/connect": () => ({ status: 200, data: { url: "#google" } }),
@@ -136,6 +137,7 @@ const openSettings = (
     },
     "DELETE /users/me": () => ({ status: 200 }),
     "POST /past-tasks/Water plants/restore": () => {
+      streak -= 1;
       pastTasks = pastTasks.filter(({ id }) => id !== "Water plants");
       return { status: 200 };
     },
@@ -217,15 +219,13 @@ describe("notifications", () => {
     expect(toggle.ariaChecked).toBe("true");
   });
 
-  it("is off for guests, whose address is made up", async () => {
-    openSettings({ role: "guest", email: "guest_1@example.com" });
+  it("is off without an email address", async () => {
+    openSettings({ email: null });
 
     const toggle = await screen.findByRole<HTMLButtonElement>("switch", {
       name: "Daily email",
     });
     expect([toggle.disabled, toggle.ariaChecked]).toEqual([true, "false"]);
-    expect(screen.queryByText(/guest_1/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /password/ })).toBeNull();
   });
 });
 
@@ -379,12 +379,6 @@ describe("Google Calendar", () => {
     await screen.findByRole("button", { name: "Reconnect" });
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
   });
-
-  it("isn't there for guests", async () => {
-    openSettings({ role: "guest" });
-    await screen.findByText("Not available for guests");
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
-  });
 });
 
 describe("deleting the account", () => {
@@ -428,6 +422,7 @@ describe("past tasks", () => {
       name: "Restore Water plants",
     });
     expect(screen.queryByText("Old booking")).toBeNull();
+    await screen.findByLabelText("Streak: 4");
     const before = api.count("GET /tasks");
     await user.click(button);
 
@@ -441,6 +436,9 @@ describe("past tasks", () => {
     await waitFor(() =>
       expect(api.count("GET /tasks")).toBeGreaterThan(before)
     );
+    // Without the point that the task had earned, and without celebrating.
+    await screen.findByLabelText("Streak: 3");
+    expect(screen.queryByText(/^\+/)).toBeNull();
   });
 
   it("permanently deletes a task only after asking", async () => {

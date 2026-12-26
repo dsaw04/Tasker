@@ -9,7 +9,6 @@ import { getOAuthUrl, useLogin } from "../api";
 import { AlternativeButton, SubmitButton } from "../components/auth-button";
 import { AuthHeading } from "../components/auth-heading";
 import { AuthLink, AuthPrompt } from "../components/auth-link";
-import { GuestLogin } from "../components/guest-login";
 import { OrDivider } from "../components/or-divider";
 import { TextField } from "../components/text-field";
 import { loginSchema } from "../schemas";
@@ -81,9 +80,6 @@ export default function LoginPage() {
             GitHub
           </a>
         </AlternativeButton>
-        <div className="col-span-2">
-          <GuestLogin />
-        </div>
       </div>
       <AuthPrompt text="Don't have an account?" to="/register">
         Register

@@ -15,7 +15,7 @@ const userMetricsSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "guest"],
+      enum: ["user"],
       default: "user",
     },
   },

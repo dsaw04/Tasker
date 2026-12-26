@@ -19,10 +19,3 @@ export const emailRateLimiter = rateLimit({
   max: 3,
   message: "Too many requests. Please try again later.",
 });
-
-// Limit guest account creation to 2 per hour
-export const guestRateLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000, // 1 hour window
-    max: 2,
-    message: "Too many guest accounts created. Please try again later.",
-  });

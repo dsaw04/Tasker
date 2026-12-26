@@ -14,8 +14,6 @@ Tasker is a task management and productivity application designed to help users 
 
 - Background Workers:
 
-  - Cleanup Worker: Periodically removes inactive users and outdated data.
-
   - Email Worker: Queues and processes task reminder emails. Run `cronWorker/email/dailyTaskEmail.js` every 15 minutes or so, as each user picks their own time. If it runs once a day, everyone gets their email at that moment instead.
 
   - Scalable and Modular Architecture: Backend is structured for maintainability and scalability.
@@ -73,7 +71,7 @@ Tasker/
 │   ├── controllers/        # Business logic
 │   ├── middleware/         # Authentication & security
 │   ├── backgroundWorkers/  # Async processing
-│   │   ├── cronWorker/     # Scheduled cleanup jobs
+│   │   ├── cronWorker/     # Scheduled daily emails
 │   │   ├── queueWorker/    # Email queue processing
 │   ├── shared/             # Shared utilities (RabbitMQ, Email, etc.)
 ├── .github/workflows/      # CI/CD pipelines

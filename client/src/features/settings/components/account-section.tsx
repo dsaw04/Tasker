@@ -97,12 +97,11 @@ function PasswordSetting() {
 }
 
 export function AccountSection() {
-  const { role } = useAccount();
   const logout = useLogout();
 
   return (
     <SettingsSection id="account">
-      {role !== "guest" && <PasswordSetting />}
+      <PasswordSetting />
       <SettingRow label="Log out">
         <SettingsButton
           tone="outline"

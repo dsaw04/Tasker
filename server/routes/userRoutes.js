@@ -6,7 +6,6 @@ import {
   refreshToken,
   verifyEmail,
   resendVerificationEmail,
-  createGuest,
   forgotPassword,
   resetPassword,
 } from "../controllers/userController.js";
@@ -15,7 +14,6 @@ import {
   registerRateLimiter,
   loginRateLimiter,
   emailRateLimiter,
-  guestRateLimiter,
 } from "../utils/rateLimiter.js";
 import { setAuthCookies } from "../utils/authCookies.js";
 import { validateUserRegistration } from "../validators/authValidators.js";
@@ -27,7 +25,6 @@ router.post("/login", loginUser); //temp remove loginRateLimiter
 router.post("/refresh", refreshToken);
 router.post("/verify", emailRateLimiter, verifyEmail);
 router.post("/resend", emailRateLimiter, resendVerificationEmail);
-router.post("/guest", createGuest);
 router.delete("/logout", logoutUser);
 router.post("/forgot-password", emailRateLimiter, forgotPassword);
 router.put("/reset-password", emailRateLimiter, resetPassword);

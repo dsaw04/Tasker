@@ -94,9 +94,6 @@ export const changePassword = async (req, res) => {
     const { account } = req;
     const { currentPassword = "", password } = matchedData(req);
 
-    if (account.role === "guest") {
-      return res.status(403).json({ error: "Guests can't have a password." });
-    }
     if (
       account.password &&
       !(await bcrypt.compare(currentPassword, account.password))

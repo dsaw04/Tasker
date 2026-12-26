@@ -26,19 +26,15 @@ export interface DailyEmailSettings {
 
 export interface Account {
   name: string;
-  /** Null for guests, and for GitHub users who hide their address. */
+  /** Null for GitHub users who hide their address. */
   email: string | null;
   /** ISO 8601 timestamp. */
   memberSince: string;
-  role: "user" | "admin" | "guest";
+  role: "user" | "admin";
   hasPassword: boolean;
   providers: ("google" | "github")[];
   settings: { taskRetention: Retention; dailyEmail: DailyEmailSettings };
 }
-
-/** Guests have a made-up address, which is no use to anyone. */
-const readAccount = ({ user }: { user: Account }): Account =>
-  user.role === "guest" ? { ...user, email: null } : user;
 
 export const accountQuery = queryOptions({
   queryKey: ["account"],
@@ -46,7 +42,7 @@ export const accountQuery = queryOptions({
     const response = await apiClient.get<{ user: Account }>("/users/me", {
       signal,
     });
-    return readAccount(response.data);
+    return response.data.user;
   },
 });
 
@@ -60,7 +56,7 @@ export const useUpdateName = () => {
     mutationFn: (name: string) =>
       apiClient.patch<{ user: Account }>("/users/me", { name }),
     onSuccess: ({ data }) => {
-      queryClient.setQueryData(accountQuery.queryKey, readAccount(data));
+      queryClient.setQueryData(accountQuery.queryKey, data.user);
       toast.success("Name saved");
     },
   });
