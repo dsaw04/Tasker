@@ -1,18 +1,21 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useLogout } from "@/features/auth/api";
-import { getMockHasPassword, MOCK_USER, showMockToast } from "../mock-data";
-import { SHOWS_PREVIEWS } from "../previews";
+import { useAccount, useDeleteAccount } from "../api";
 import { PasswordDialog } from "./password-dialog";
 import { SettingsButton } from "./settings-button";
 import { SettingsDialog } from "./settings-dialog";
 import { SettingRow, SettingsSection } from "./settings-section";
 
+const PROVIDER_LABELS = { google: "Google", github: "GitHub" };
+
 function DeleteAccountSetting() {
+  const { name, email } = useAccount();
+  const deleteAccount = useDeleteAccount();
+  const confirmation = email ?? name;
   const [isOpen, setIsOpen] = useState(false);
-  const [typedEmail, setTypedEmail] = useState("");
+  const [typed, setTyped] = useState("");
 
   return (
     <SettingRow
@@ -21,8 +24,9 @@ function DeleteAccountSetting() {
     >
       <SettingsButton
         tone="danger"
+        disabled={deleteAccount.isPending}
         onClick={() => {
-          setTypedEmail("");
+          setTyped("");
           setIsOpen(true);
         }}
       >
@@ -35,23 +39,25 @@ function DeleteAccountSetting() {
         description="Your account and all your tasks will be permanently deleted. You can't undo this."
         confirmLabel="Delete account"
         isDestructive
-        isConfirmDisabled={typedEmail.trim().toLowerCase() !== MOCK_USER.email}
-        onConfirm={() => showMockToast("Account deleted")}
+        isConfirmDisabled={
+          typed.trim().toLowerCase() !== confirmation.trim().toLowerCase()
+        }
+        onConfirm={() => deleteAccount.mutate()}
       >
         <Field className="gap-1.5">
           <FieldLabel
-            htmlFor="delete-account-email"
-            className="text-[15px]/5.5 font-medium"
+            htmlFor="delete-account-confirmation"
+            className="text-[15px]/5.5 font-medium wrap-anywhere"
           >
-            Type {MOCK_USER.email} to confirm
+            Type {confirmation} to confirm
           </FieldLabel>
           <Input
-            id="delete-account-email"
-            type="email"
+            id="delete-account-confirmation"
+            type={email ? "email" : "text"}
             autoComplete="off"
             className="h-12 rounded-[10px] px-3.5 md:text-base"
-            value={typedEmail}
-            onChange={(event) => setTypedEmail(event.target.value)}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
           />
         </Field>
       </SettingsDialog>
@@ -60,14 +66,20 @@ function DeleteAccountSetting() {
 }
 
 function PasswordSetting() {
-  const [params] = useSearchParams();
-  const hasPassword = getMockHasPassword(params);
+  const { hasPassword, providers } = useAccount();
+  const providerLabel = providers
+    .map((provider) => PROVIDER_LABELS[provider])
+    .join(" and ");
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   return (
     <SettingRow
       label="Password"
-      description={hasPassword ? undefined : "You log in with Google."}
+      description={
+        hasPassword || !providerLabel
+          ? undefined
+          : `You log in with ${providerLabel}.`
+      }
     >
       <SettingsButton
         tone="outline"
@@ -85,11 +97,12 @@ function PasswordSetting() {
 }
 
 export function AccountSection() {
+  const { role } = useAccount();
   const logout = useLogout();
 
   return (
     <SettingsSection id="account">
-      {SHOWS_PREVIEWS && <PasswordSetting />}
+      {role !== "guest" && <PasswordSetting />}
       <SettingRow label="Log out">
         <SettingsButton
           tone="outline"
@@ -99,7 +112,7 @@ export function AccountSection() {
           Log out
         </SettingsButton>
       </SettingRow>
-      {SHOWS_PREVIEWS && <DeleteAccountSetting />}
+      <DeleteAccountSetting />
     </SettingsSection>
   );
 }

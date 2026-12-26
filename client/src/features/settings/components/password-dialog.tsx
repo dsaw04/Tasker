@@ -14,7 +14,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { TextField } from "@/features/auth/components/text-field";
 import { resetPasswordSchema } from "@/features/auth/schemas";
-import { showMockToast } from "../mock-data";
+import { useChangePassword } from "../api";
 import { SettingsButton } from "./settings-button";
 
 const createPasswordSchema = (hasPassword: boolean) =>
@@ -37,14 +37,17 @@ function PasswordForm({ hasPassword, onDone }: PasswordFormProps) {
     defaultValues: { currentPassword: "", password: "", confirmPassword: "" },
   });
   const { errors } = formState;
+  const changePassword = useChangePassword();
 
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(() => {
-        onDone();
-        showMockToast(hasPassword ? "Password changed" : "Password set");
-      })}
+      onSubmit={handleSubmit(({ currentPassword, password }) =>
+        changePassword.mutate(
+          { password, ...(hasPassword && { currentPassword }) },
+          { onSuccess: onDone }
+        )
+      )}
       className="grid gap-5.5"
     >
       <FieldGroup>
@@ -83,7 +86,11 @@ function PasswordForm({ hasPassword, onDone }: PasswordFormProps) {
             Cancel
           </Button>
         </DialogClose>
-        <SettingsButton type="submit" className="text-base max-sm:h-13">
+        <SettingsButton
+          type="submit"
+          className="text-base max-sm:h-13"
+          disabled={changePassword.isPending}
+        >
           {hasPassword ? "Change password" : "Set password"}
         </SettingsButton>
       </DialogFooter>

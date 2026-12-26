@@ -21,9 +21,8 @@ const getLabel = (timeZone: string) => {
   return `${city} (${offset === "GMT" ? "GMT+0" : offset})`;
 };
 
-/** A few common time zones, always including the device's own. */
-export const getTimeZoneOptions = () =>
-  [...new Set([getDeviceTimeZone(), ...COMMON_TIME_ZONES])].map((value) => ({
-    value,
-    label: getLabel(value),
-  }));
+/** A few common time zones, always with the device's own and the chosen one. */
+export const getTimeZoneOptions = (chosen: string) =>
+  [...new Set([getDeviceTimeZone(), chosen, ...COMMON_TIME_ZONES])].map(
+    (value) => ({ value, label: getLabel(value) })
+  );

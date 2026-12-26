@@ -8,9 +8,9 @@ interface Completion {
 }
 
 /**
- * Tasks that have been ticked but can still be undone. The server deletes a
- * task when it is marked as done, so it is only told once the undo time is up:
- * see `TaskCompletion`, which has to be rendered for each of these.
+ * Tasks that have been ticked but can still be undone. The server
+ * counts a task for the streak when it is marked as done, so it is only told
+ * once the undo time is up: see `TaskCompletion`, which has to be rendered for each of these.
  */
 export const useTaskCompletions = () => {
   const [completions, setCompletions] = useState<Completion[]>([]);

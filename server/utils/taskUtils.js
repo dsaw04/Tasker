@@ -41,22 +41,20 @@ export const isDuplicateTask = async (userId, description, date) => {
  */
 export const handleOverdueTasks = async (userId) => {
   const now = new Date();
+  // Invites that weren't accepted are no tasks that could have been missed.
+  await Task.deleteMany({
+    user: userId,
+    date: { $lt: now },
+    "googleEvent.reply": { $in: ["needsAction", "declined"] },
+  });
   const overdueTasks = await Task.updateMany(
     { user: userId, date: { $lt: now }, isOverdue: false },
     { $set: { isOverdue: true } }
   );
 
   if (overdueTasks.modifiedCount > 0) {
-    const userMetrics = await UserMetrics.findOneAndUpdate(
-      { user: userId },
-      { $set: { streak: 0 } },
-      { new: true }
-    );
-
-    if (userMetrics) {
-      const cacheKey = `streak:${userId}`;
-      await redisClient.set(cacheKey, 0, { EX: 86400 });
-    }
+    await UserMetrics.updateOne({ user: userId }, { $set: { streak: 0 } });
+    await redisClient.del(`streak:${userId}`);
   }
 };
 

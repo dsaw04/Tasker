@@ -1,14 +1,13 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SettingsLink } from "@/components/settings-link";
-import type { DayFilterProps } from "../calendar-days";
 import { LogoutButton, type LogoutButtonProps } from "./logout-button";
-import { SidebarCalendar } from "./sidebar-calendar";
+import { SidebarCalendar, type SidebarCalendarProps } from "./sidebar-calendar";
 
-interface TaskSidebarProps extends DayFilterProps {
+interface TaskSidebarProps extends SidebarCalendarProps {
   logoutProps: LogoutButtonProps;
 }
 
-export function TaskSidebar({ logoutProps, ...dayFilter }: TaskSidebarProps) {
+export function TaskSidebar({ logoutProps, ...calendarProps }: TaskSidebarProps) {
   return (
     <AppSidebar
       actions={
@@ -18,7 +17,7 @@ export function TaskSidebar({ logoutProps, ...dayFilter }: TaskSidebarProps) {
         </>
       }
     >
-      <SidebarCalendar {...dayFilter} />
+      <SidebarCalendar {...calendarProps} />
     </AppSidebar>
   );
 }

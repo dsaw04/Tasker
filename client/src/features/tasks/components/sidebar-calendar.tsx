@@ -1,16 +1,11 @@
 import { addMonths, addWeeks, format } from "date-fns";
 import { motion } from "motion/react";
-import { useState } from "react";
 import { SegmentedControl } from "@/components/segmented-control";
-import {
-  getInitialDay,
-  getWeekLabel,
-  type DayFilterProps,
-} from "../calendar-days";
+import { getWeekLabel, type DayFilterProps } from "../calendar-days";
 import type { CalendarView } from "../task-view";
-import { useCalendarView } from "../use-preferences";
 import { CalendarNav } from "./calendar-nav";
 import { MonthCalendar } from "./month-calendar";
+import { TodayButton } from "./today-button";
 import { WeekCalendar } from "./week-calendar";
 
 const VIEWS = [
@@ -18,22 +13,18 @@ const VIEWS = [
   { value: "week", label: "Week" },
 ] as const;
 
-export function SidebarCalendar(props: DayFilterProps) {
-  const [initialView] = useCalendarView();
-  const [view, setView] = useState<CalendarView>(initialView);
-  const [shownDay, setShownDay] = useState(() =>
-    getInitialDay(props.selectedDay)
-  );
-  const isMonth = view === "month";
+export interface SidebarCalendarProps extends DayFilterProps {
+  view: CalendarView;
+  onViewChange: (view: CalendarView) => void;
+}
 
-  const dayFilter: DayFilterProps = {
-    ...props,
-    onSelect: (day) => {
-      // Switching between month and week then stays at the selected day.
-      if (day) setShownDay(getInitialDay(day));
-      props.onSelect(day);
-    },
-  };
+export function SidebarCalendar({
+  view,
+  onViewChange,
+  ...dayFilter
+}: SidebarCalendarProps) {
+  const { shownDay, onShow } = dayFilter;
+  const isMonth = view === "month";
 
   return (
     <section aria-label="Filter by day" className="mt-9 mb-6 flex flex-col gap-4">
@@ -41,7 +32,7 @@ export function SidebarCalendar(props: DayFilterProps) {
         label="Calendar view"
         options={VIEWS}
         value={view}
-        onChange={setView}
+        onChange={onViewChange}
       />
       <div className="flex flex-col gap-1.5">
         <CalendarNav
@@ -50,7 +41,7 @@ export function SidebarCalendar(props: DayFilterProps) {
           }
           unit={view}
           onStep={(amount) =>
-            setShownDay((isMonth ? addMonths : addWeeks)(shownDay, amount))
+            onShow((isMonth ? addMonths : addWeeks)(shownDay, amount))
           }
         />
         <motion.div
@@ -59,15 +50,18 @@ export function SidebarCalendar(props: DayFilterProps) {
           animate={{ opacity: 1, y: 0 }}
         >
           {isMonth ? (
-            <MonthCalendar
-              month={shownDay}
-              onMonthChange={setShownDay}
-              {...dayFilter}
-            />
+            <MonthCalendar {...dayFilter} />
           ) : (
-            <WeekCalendar week={shownDay} {...dayFilter} />
+            <WeekCalendar {...dayFilter} />
           )}
         </motion.div>
+        {/* Not next to the arrows, as the name of a week can fill that line. */}
+        <TodayButton
+          view={view}
+          shownDay={shownDay}
+          onShow={onShow}
+          className="-mx-3 self-start"
+        />
       </div>
     </section>
   );

@@ -8,13 +8,15 @@ Tasker is a task management and productivity application designed to help users 
 
 - Task Management: Create, update, delete, and manage tasks with deadlines and priorities.
 
-- Automated Email Notifications: Daily email reminders for pending tasks.
+- Past Tasks: Completed and deleted tasks can be restored until they are permanently deleted.
+
+- Automated Email Notifications: Daily email reminders for pending tasks, at a time and in a time zone of your choice.
 
 - Background Workers:
 
   - Cleanup Worker: Periodically removes inactive users and outdated data.
 
-  - Email Worker: Queues and processes task reminder emails.
+  - Email Worker: Queues and processes task reminder emails. Run `cronWorker/email/dailyTaskEmail.js` every 15 minutes or so, as each user picks their own time. If it runs once a day, everyone gets their email at that moment instead.
 
   - Scalable and Modular Architecture: Backend is structured for maintainability and scalability.
 

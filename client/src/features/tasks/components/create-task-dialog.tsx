@@ -31,6 +31,8 @@ export function CreateTaskButton() {
 }
 
 interface CreateTaskDialogProps {
+  /** The day the list is filtered by, which new tasks then start out with. */
+  selectedDay: string | null;
   /** Has a `CreateTaskButton` somewhere. */
   children: ReactNode;
 }
@@ -39,7 +41,10 @@ interface CreateTaskDialogProps {
  * Goes around the whole page, so that the dialog and what was typed in it stay
  * when the button moves to another place, e.g. after turning a phone.
  */
-export function CreateTaskDialog({ children }: CreateTaskDialogProps) {
+export function CreateTaskDialog({
+  selectedDay,
+  children,
+}: CreateTaskDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const createTask = useCreateTask();
 
@@ -49,11 +54,12 @@ export function CreateTaskDialog({ children }: CreateTaskDialogProps) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add a task</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-sm:sr-only">
             Describe the task and choose when it is due.
           </DialogDescription>
         </DialogHeader>
         <TaskForm
+          selectedDay={selectedDay}
           submitLabel="Add task"
           pendingLabel="Adding..."
           isPending={createTask.isPending}

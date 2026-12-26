@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { MOCK_USER, showMockToast } from "../mock-data";
+import { useAccount, useUpdateName } from "../api";
 import { SettingsButton } from "./settings-button";
 import { SettingRow, SettingsSection } from "./settings-section";
 
@@ -9,10 +9,16 @@ const MIN_NAME_LENGTH = 3;
 const MAX_NAME_LENGTH = 20;
 
 export function ProfileSection() {
-  const [savedName, setSavedName] = useState(MOCK_USER.name);
+  const { name: savedName, email, memberSince } = useAccount();
+  const updateName = useUpdateName();
   const [name, setName] = useState(savedName);
   const newName = name.trim();
-  const canSave = newName.length >= MIN_NAME_LENGTH && newName !== savedName;
+  // A name from Google or GitHub can be longer than what is allowed here.
+  const canSave =
+    newName.length >= MIN_NAME_LENGTH &&
+    newName.length <= MAX_NAME_LENGTH &&
+    newName !== savedName &&
+    !updateName.isPending;
 
   return (
     <SettingsSection id="profile">
@@ -28,7 +34,7 @@ export function ProfileSection() {
             {savedName}
           </span>
           <span className="text-sm/5 text-muted-foreground">
-            Member since {format(MOCK_USER.memberSince, "do MMM yyyy")}
+            Member since {format(memberSince, "do MMM yyyy")}
           </span>
         </div>
       </div>
@@ -43,8 +49,7 @@ export function ProfileSection() {
             event.preventDefault();
             if (!canSave) return;
             setName(newName);
-            setSavedName(newName);
-            showMockToast("Name saved");
+            updateName.mutate(newName);
           }}
         >
           <Input
@@ -60,11 +65,13 @@ export function ProfileSection() {
           </SettingsButton>
         </form>
       </SettingRow>
-      <SettingRow label="Email">
-        <span className="min-w-0 text-muted-foreground wrap-anywhere">
-          {MOCK_USER.email}
-        </span>
-      </SettingRow>
+      {email && (
+        <SettingRow label="Email">
+          <span className="min-w-0 text-muted-foreground wrap-anywhere">
+            {email}
+          </span>
+        </SettingRow>
+      )}
     </SettingsSection>
   );
 }

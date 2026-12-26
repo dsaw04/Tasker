@@ -9,7 +9,12 @@ export function RootLayout() {
   return (
     <TooltipProvider delayDuration={300}>
       <Outlet />
-      <Toaster position="top-center" theme={theme} />
+      <Toaster
+        position="top-center"
+        theme={theme}
+        // Below the header, or it would cover the streak as that goes up.
+        mobileOffset={{ top: 72 }}
+      />
     </TooltipProvider>
   );
 }

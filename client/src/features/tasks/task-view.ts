@@ -1,3 +1,4 @@
+import { isWithinInterval, type Interval } from "date-fns";
 import { toDayKey } from "@/lib/dates";
 import type { Task } from "./types";
 
@@ -11,7 +12,7 @@ export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export const DEFAULT_SORT: SortOption = "chronological";
 
-/** What the sidebar calendar shows at once. */
+/** What the sidebar calendar, and with it the list, shows at once. */
 export const CALENDAR_VIEWS = ["month", "week"] as const;
 
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
@@ -26,6 +27,12 @@ export interface TaskFilters {
   search: string;
   /** Calendar day as `yyyy-MM-dd`. */
   date: string | null;
+  view: CalendarView;
+  /**
+   * A day of the month or week to show, as `yyyy-MM-dd`. Null for the one that
+   * has the selected day or, without one, today.
+   */
+  shownDay: string | null;
   sort: SortOption;
   page: number;
 }
@@ -42,10 +49,16 @@ const comparators: Record<SortOption, (a: Task, b: Task) => number> = {
   alphabetical: (a, b) => a.description.localeCompare(b.description),
 };
 
-/** Applies the filters, and re-evaluates which tasks are overdue at `now`. */
+/** Invites that weren't accepted are no tasks that could have been missed. */
+const isMissedInvite = ({ date, googleEvent }: Task, now: number) =>
+  (googleEvent?.reply === "needsAction" || googleEvent?.reply === "declined") &&
+  new Date(date).getTime() < now;
+
+/** Applies the filters within a month or week, and re-evaluates which tasks are overdue at `now`. */
 export const getTaskView = (
   tasks: Task[],
-  filters: TaskFilters,
+  filters: Pick<TaskFilters, "search" | "date" | "sort" | "page">,
+  period: Interval,
   now: number,
   pageSize: PageSize = DEFAULT_PAGE_SIZE
 ) => {
@@ -54,7 +67,11 @@ export const getTaskView = (
   const matches = tasks
     .filter(
       (task) =>
-        task.description.toLowerCase().includes(search) &&
+        isWithinInterval(task.date, period) &&
+        !isMissedInvite(task, now) &&
+        [task.description, task.notes].some((text) =>
+          text?.toLowerCase().includes(search)
+        ) &&
         (!filters.date || toDayKey(task.date) === filters.date)
     )
     .map((task) => ({

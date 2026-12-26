@@ -1,21 +1,28 @@
 import {
   addDays,
   differenceInCalendarDays,
+  endOfMonth,
+  endOfWeek,
   format,
   isSameMonth,
   isSameYear,
   isToday,
   isValid,
   parseISO,
+  startOfMonth,
   startOfWeek,
 } from "date-fns";
+import type { CalendarView } from "./task-view";
 
-/** What every calendar on the page needs to filter the list by day. */
+/** What every calendar on the page needs to filter the list. */
 export interface DayFilterProps {
   /** Days that have at least one task, as `yyyy-MM-dd`. */
   taskDays: Set<string>;
   selectedDay: string | null;
   onSelect: (day: string | null) => void;
+  /** Any day of the month or week to show. */
+  shownDay: Date;
+  onShow: (day: Date) => void;
 }
 
 /** Marks today with a soft tint, as a solid fill means the day is selected. */
@@ -30,6 +37,12 @@ export const getWeekDays = (date: Date) => {
   const start = getWeekStart(date);
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 };
+
+/** The month or week that a day is in. */
+export const getPeriod = (view: CalendarView, date: Date) =>
+  view === "month"
+    ? { start: startOfMonth(date), end: endOfMonth(date) }
+    : { start: getWeekStart(date), end: endOfWeek(date, { weekStartsOn: 1 }) };
 
 /** The day a calendar opens on. The selected day comes from the URL. */
 export const getInitialDay = (selectedDay: string | null) => {

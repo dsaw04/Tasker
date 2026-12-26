@@ -16,12 +16,12 @@ export const startEmailConsumer = async () => {
             const message = JSON.parse(msg.content.toString());
 
             // Validate the message content
-            const { email, username, tasks } = message;
+            const { email, username, tasks, timeZone } = message;
             if (!email || !tasks || !Array.isArray(tasks)) {
               channel.nack(msg, false, false); // Reject without requeue
               return;
             }
-            await sendDailyTaskEmail(email, tasks, username);
+            await sendDailyTaskEmail(email, tasks, username, timeZone);
             channel.ack(msg);
           } catch (error) {
             channel.nack(msg, false, true);
