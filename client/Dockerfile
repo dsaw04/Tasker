@@ -1,5 +1,5 @@
 # React Router 8 requires Node.js 22.22 or newer
-FROM node:22-alpine
+FROM node:26-alpine
 
 # Set working directory
 WORKDIR /app
