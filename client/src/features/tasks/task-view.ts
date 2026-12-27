@@ -1,6 +1,6 @@
 import { isWithinInterval, type Interval } from "date-fns";
 import { toDayKey } from "@/lib/dates";
-import type { Task } from "./types";
+import { TASK_STATUS_LABELS, TASK_STATUSES, type Task } from "./types";
 
 export const SORT_OPTIONS = [
   "chronological",
@@ -11,6 +11,17 @@ export const SORT_OPTIONS = [
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export const DEFAULT_SORT: SortOption = "chronological";
+
+/** What the list can be narrowed down to. */
+export const TASK_KINDS = [...TASK_STATUSES, "overdue", "google"] as const;
+
+export type TaskKind = (typeof TASK_KINDS)[number];
+
+export const TASK_KIND_LABELS: Record<TaskKind, string> = {
+  ...TASK_STATUS_LABELS,
+  overdue: "Overdue",
+  google: "Google events",
+};
 
 /** What the sidebar calendar, and with it the list, shows at once. */
 export const CALENDAR_VIEWS = ["month", "week"] as const;
@@ -25,6 +36,8 @@ export const DEFAULT_PAGE_SIZE: PageSize = 15;
 
 export interface TaskFilters {
   search: string;
+  /** Shows tasks of any of these kinds, or all tasks if there are none. */
+  kinds: TaskKind[];
   /** Calendar day as `yyyy-MM-dd`. */
   date: string | null;
   view: CalendarView;
@@ -63,10 +76,18 @@ export const isSelectable = ({ isOverdue, googleEvent }: Task) =>
   isOverdue ||
   (googleEvent?.reply !== "needsAction" && googleEvent?.reply !== "declined");
 
+/** A task can be of several kinds, e.g. an overdue check-in. */
+const isOfKind = (task: Task, kind: TaskKind) => {
+  if (kind === "overdue") return task.isOverdue;
+  if (kind === "google") return Boolean(task.googleEvent);
+  // Google events have a status too, but nobody chose it.
+  return !task.googleEvent && task.status === kind;
+};
+
 /** Applies the filters within a month or week, and re-evaluates which tasks are overdue at `now`. */
 export const getTaskView = (
   tasks: Task[],
-  filters: Pick<TaskFilters, "search" | "date" | "sort" | "page">,
+  filters: Pick<TaskFilters, "search" | "kinds" | "date" | "sort" | "page">,
   period: Interval,
   now: number,
   pageSize: PageSize = DEFAULT_PAGE_SIZE
@@ -87,6 +108,11 @@ export const getTaskView = (
       ...task,
       isOverdue: new Date(task.date).getTime() < now,
     }))
+    .filter(
+      (task) =>
+        filters.kinds.length === 0 ||
+        filters.kinds.some((kind) => isOfKind(task, kind))
+    )
     .sort(comparators[filters.sort]);
 
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));

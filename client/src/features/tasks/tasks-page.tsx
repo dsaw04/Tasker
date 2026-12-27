@@ -1,9 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { isToday } from "date-fns";
-import { ClipboardList, FileSearch, ListChecks } from "lucide-react";
+import { ClipboardList, FileSearch } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef } from "react";
-import { IconButton } from "@/components/icon-button";
 import { SidebarContent } from "@/components/sidebar-content";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +15,7 @@ import {
 } from "@/components/ui/empty";
 import { toDayKey } from "@/lib/dates";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { cn } from "@/lib/utils";
 import { tasksQuery } from "./api";
 import {
   getInitialDay,
@@ -23,21 +23,25 @@ import {
   type DayFilterProps,
 } from "./calendar-days";
 import { CreateTaskButton } from "./components/create-task-dialog";
+import { FilterBar } from "./components/filter-bar";
 import { PageSizeMenu } from "./components/page-size-menu";
 import { SearchInput } from "./components/search-input";
-import { SelectionBar } from "./components/selection-bar";
+import { SelectionActions } from "./components/selection-actions";
 import { SidebarCalendar } from "./components/sidebar-calendar";
-import { SortMenu } from "./components/sort-menu";
 import { TaskList } from "./components/task-list";
 import { TaskPagination } from "./components/task-pagination";
 import { WeekStrip } from "./components/week-strip";
 import { useCompletions } from "./completions-context";
 import { getTaskView, isSelectable } from "./task-view";
+import { useHidesOnScroll } from "./use-hides-on-scroll";
 import { useNow } from "./use-now";
 import { usePageSize } from "./use-preferences";
 import { useTaskFilters } from "./use-task-filters";
 import { useTaskSelection } from "./use-task-selection";
 import type { Task } from "./types";
+
+/** The height of the filter bar and the space around it on phones. */
+const PHONE_BAR_HEIGHT = 64;
 
 export default function TasksPage() {
   const { data: allTasks } = useSuspenseQuery(tasksQuery);
@@ -74,17 +78,21 @@ export default function TasksPage() {
 
   // Only the list scrolls. Start at its top whenever it shows something else.
   const scroller = useRef<HTMLDivElement>(null);
+  const shownKinds = filters.kinds.join();
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [
     view.page,
     pageSize,
     filters.search,
+    shownKinds,
     filters.date,
     filters.sort,
     periodStart,
     calendarView,
   ]);
+
+  const isScrollingDown = useHidesOnScroll(scroller, PHONE_BAR_HEIGHT);
 
   const dayFilter: DayFilterProps = {
     taskDays,
@@ -119,6 +127,30 @@ export default function TasksPage() {
     />
   );
 
+  const setSearch = (search: string) =>
+    // Synchronous, because the URL is what drives this text box.
+    setFilters({ search }, { replace: true, flushSync: true });
+  const selectionActions = (
+    <SelectionActions
+      tasks={selection.tasks}
+      onComplete={() => {
+        complete(selection.tasks);
+        selection.stop();
+      }}
+      onEnd={selection.stop}
+    />
+  );
+  const filterBar = (
+    <FilterBar
+      isPhone={isPhone}
+      filters={filters}
+      onSearch={setSearch}
+      onFilter={setFilters}
+      selection={{ ...selection, count: selection.tasks.length }}
+      actions={selectionActions}
+    />
+  );
+
   return (
     <>
       {hasSidebar ? (
@@ -135,62 +167,46 @@ export default function TasksPage() {
 
       <main
         data-fills-screen
-        className="flex w-full min-w-0 flex-1 flex-col gap-4 px-5 pt-6 md:gap-7 md:px-10 md:pt-12 lg:gap-8 lg:self-stretch lg:pt-18 xl:px-18"
+        className="flex w-full min-w-0 flex-1 flex-col px-5 pt-6 md:gap-5 md:px-10 md:pt-12 lg:self-stretch lg:pt-18 xl:px-18"
       >
         <div className="flex items-center justify-between gap-3 md:gap-6">
-          <div className="flex items-center gap-0.5">
-            <h1 className="text-3xl/[1.15] font-semibold tracking-[-0.03em] md:text-4xl/[1.15] lg:text-[40px]/[1.15]">
-              Upcoming
-            </h1>
-            <SortMenu
-              value={filters.sort}
-              onChange={(sort) => setFilters({ sort })}
-              select={
-                isPhone && !selection.isActive && selection.maxCount > 0
-                  ? {
-                      triggerRef: selection.triggerRef,
-                      onSelect: selection.start,
-                    }
-                  : undefined
-              }
-            />
-            {!isPhone && (
-              <IconButton
-                ref={selection.triggerRef}
-                variant="ghost"
-                size="icon-xl"
-                label="Select tasks"
-                aria-pressed={selection.isActive}
-                className="aria-pressed:bg-muted"
-                disabled={!selection.isActive && selection.maxCount === 0}
-                onClick={selection.isActive ? selection.stop : selection.start}
-              >
-                <ListChecks className="size-5.5" strokeWidth={1.75} />
-              </IconButton>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-1 justify-end gap-3">
+          <h1 className="text-3xl/[1.15] font-semibold tracking-[-0.03em] md:text-4xl/[1.15] lg:text-[40px]/[1.15]">
+            Upcoming
+          </h1>
+          {isPhone ? (
             <SearchInput
               value={filters.search}
-              onChange={(search) =>
-                // Synchronous, because the URL is what drives this text box.
-                setFilters({ search }, { replace: true, flushSync: true })
-              }
+              onChange={setSearch}
+              className="max-w-44.5"
             />
-            {!isPhone && <CreateTaskButton />}
-          </div>
+          ) : (
+            <CreateTaskButton />
+          )}
         </div>
 
         {/* Its minimum height lets very short screens scroll as a whole. */}
-        <div className="@container flex min-h-50 shrink grow basis-50 flex-col">
+        <div className="@container flex min-h-62 shrink grow basis-62 flex-col">
+          {!isPhone && <div className="mb-3 flex-none">{filterBar}</div>}
           {/* Reaches the edges of the page, so nothing in a row is cut off. */}
           <motion.div
             ref={scroller}
             layoutScroll
-            className="-mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] md:-mx-10 md:px-10 xl:-mx-18 xl:px-18"
+            className="-mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 max-md:scroll-pt-16 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin] md:-mx-10 md:px-10 xl:-mx-18 xl:px-18"
           >
             {/* As wide as the title, with or without a scrollbar. */}
             <div className="w-[100cqw]">
+              {isPhone && (
+                <div
+                  className={cn(
+                    "sticky top-0 z-10 -mx-5 bg-background px-5 pt-3 pb-1 transition-transform duration-180 has-[:focus-visible]:translate-y-0 motion-reduce:transition-none",
+                    isScrollingDown &&
+                      !selection.isActive &&
+                      "-translate-y-full"
+                  )}
+                >
+                  {filterBar}
+                </div>
+              )}
               <TaskList
                 tasks={view.tasks}
                 now={now}
@@ -226,7 +242,9 @@ export default function TasksPage() {
                         </EmptyDescription>
                       </EmptyHeader>
                     </Empty>
-                  ) : !filters.search.trim() && !filters.date ? (
+                  ) : !filters.search.trim() &&
+                    !filters.date &&
+                    filters.kinds.length === 0 ? (
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -250,7 +268,7 @@ export default function TasksPage() {
                           No matching tasks
                         </EmptyTitle>
                         <EmptyDescription>
-                          Try another search, day or {calendarView}.
+                          Try another search, filter, day or {calendarView}.
                         </EmptyDescription>
                       </EmptyHeader>
                       <EmptyContent>
@@ -261,6 +279,7 @@ export default function TasksPage() {
                           onClick={() =>
                             setFilters({
                               search: "",
+                              kinds: [],
                               date: null,
                               shownDay: toDayKey(shownDay),
                             })
@@ -275,18 +294,17 @@ export default function TasksPage() {
               )}
             </div>
           </motion.div>
-          {selection.isActive && (
-            <SelectionBar
-              tasks={selection.tasks}
-              maxCount={selection.maxCount}
-              onSelectAll={selection.selectAll}
-              onClear={selection.clear}
-              onComplete={() => {
-                complete(selection.tasks);
-                selection.stop();
-              }}
-              onEnd={selection.stop}
-            />
+          {isPhone && selection.isActive && (
+            // Takes the place of the bottom bar.
+            <motion.div
+              data-selection-bar
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.14 }}
+              className="-mx-5 flex h-19 flex-none items-center border-t px-3 pb-1.5"
+            >
+              {selectionActions}
+            </motion.div>
           )}
           {!isPhone && view.tasks.length > 0 && (
             <div className="-ml-3 flex flex-none items-center justify-between py-6">

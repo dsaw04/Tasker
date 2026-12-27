@@ -20,22 +20,17 @@ import { countTasks } from "../task-view";
 import type { Task } from "../types";
 import { CalendarNav } from "./calendar-nav";
 import { MonthCalendar } from "./month-calendar";
+import { SelectionAction } from "./selection-action";
 
 const NO_DAYS = new Set<string>();
 
 interface MoveTasksDialogProps {
   tasks: Task[];
-  /** For the button that opens it. */
-  className?: string;
   onMoved: () => void;
 }
 
 /** Picks another day for tasks, which keep their time. */
-export function MoveTasksDialog({
-  tasks,
-  className,
-  onMoved,
-}: MoveTasksDialogProps) {
+export function MoveTasksDialog({ tasks, onMoved }: MoveTasksDialogProps) {
   // Events can only be moved in Google.
   const movableTasks = tasks.filter(({ googleEvent }) => !googleEvent);
   const eventCount = tasks.length - movableTasks.length;
@@ -58,15 +53,12 @@ export function MoveTasksDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="xl"
-          className={className}
+        <SelectionAction
+          icon={CalendarArrowUp}
           disabled={movableTasks.length === 0}
         >
-          <CalendarArrowUp className="size-4.5" strokeWidth={1.75} />
           Move
-        </Button>
+        </SelectionAction>
       </DialogTrigger>
       <DialogContent className="sm:max-w-100">
         <DialogHeader>

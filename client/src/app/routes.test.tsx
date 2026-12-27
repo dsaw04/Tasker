@@ -936,6 +936,113 @@ describe("tasks from Google Calendar", () => {
   });
 });
 
+describe("filter bar", () => {
+  const open = async (path = "/") => {
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: {
+          data: [
+            makeTask("Stretch"),
+            { ...makeTask("Water the plants"), status: "check-in" },
+            { ...makeTask("Review"), googleEvent: { link: "https://a.com" } },
+          ],
+        },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp(path);
+    await screen.findByRole("button", { name: /^Sort/ });
+    return { router, user };
+  };
+  const expectTasks = (...names: string[]) =>
+    waitFor(() =>
+      expect(
+        screen
+          .queryAllByRole("checkbox", { name: /as done/ })
+          .map((box) => box.getAttribute("aria-label"))
+      ).toEqual(names.map((name) => `Mark ${name} as done`))
+    );
+
+  it("shows the chosen kinds of tasks, but only once asked to", async () => {
+    startMatching("(min-width: 48rem)");
+    const { router, user } = await open();
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Check-In" }));
+    await user.click(
+      screen.getByRole("menuitemcheckbox", { name: "Google events" })
+    );
+    expect(router.state.location.search).toBe("");
+    await user.click(screen.getByRole("menuitem", { name: "Show" }));
+
+    await expectTasks("Water the plants", "Review");
+    expect(new URLSearchParams(router.state.location.search).get("only")).toBe(
+      "check-in,google"
+    );
+    const trigger = screen.getByRole("button", {
+      name: "2 filters: Check-In, Google events",
+    });
+    await user.click(screen.getByRole("button", { name: "Clear filter" }));
+    await expectTasks("Stretch", "Water the plants", "Review");
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("forgets choices that weren't shown, and clears the others", async () => {
+    const { user } = await open("/?only=check-in");
+    await expectTasks("Water the plants");
+    const trigger = screen.getByRole("button", { name: "Filter: Check-In" });
+    const isChecked = (name: string) =>
+      screen
+        .getByRole("menuitemcheckbox", { name })
+        .getAttribute("aria-checked");
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "To-Do" }));
+    expect(isChecked("To-Do")).toBe("true");
+    await user.keyboard("{Escape}");
+    await expectTasks("Water the plants");
+
+    await user.click(trigger);
+    expect(isChecked("To-Do")).toBe("false");
+    expect(isChecked("Check-In")).toBe("true");
+    await user.click(screen.getByRole("menuitem", { name: "Clear" }));
+    await expectTasks("Stretch", "Water the plants", "Review");
+  });
+
+  it("offers to clear a filter that nothing matches", async () => {
+    const { user } = await open("/?only=overdue");
+    await screen.findByText("No matching tasks");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    await expectTasks("Stretch", "Water the plants", "Review");
+  });
+
+  it.each([["phones", false], ["larger screens", true]])(
+    "keeps the focus when selecting begins and ends on %s",
+    async (_name, isLarge) => {
+      if (isLarge) startMatching("(min-width: 48rem)");
+      const { user } = await open();
+      await user.click(screen.getByRole("button", { name: "Select tasks" }));
+      const stop = screen.getByRole("button", { name: "Stop selecting" });
+      expect(document.activeElement).toBe(stop);
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: /^Sort/ })).toBeNull()
+      );
+      for (const name of ["Done", "Move", "Delete"]) {
+        expect(
+          screen.getByRole<HTMLButtonElement>("button", { name }).disabled
+        ).toBe(true);
+      }
+
+      await user.click(stop);
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Select tasks" })
+      );
+      expect(screen.queryByRole("button", { name: "Stop selecting" })).toBeNull();
+    }
+  );
+});
+
 describe("selecting several tasks", () => {
   /** A server that does as it is told, except for the tasks in `stuck`. */
   const open = async (
@@ -966,10 +1073,7 @@ describe("selecting several tasks", () => {
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderApp(path);
-    await user.click(
-      await screen.findByRole("button", { name: "Sort or select tasks" })
-    );
-    await user.click(screen.getByRole("menuitem", { name: "Select tasks" }));
+    await user.click(await screen.findByRole("button", { name: "Select tasks" }));
     const click = async (name: string) =>
       user.click(await screen.findByRole("button", { name }));
     const select = (name: string) =>
@@ -999,9 +1103,8 @@ describe("selecting several tasks", () => {
     await act(() => vi.advanceTimersByTimeAsync(6000));
     expect(requests).toEqual([]);
 
-    await click("Sort or select tasks");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Select tasks" }));
-    await click("Select all 3");
+    await click("Select tasks");
+    await click("Select all");
     await click("Done");
     await act(() => vi.advanceTimersByTimeAsync(5000));
     await screen.findByLabelText("Streak: 7");
@@ -1014,7 +1117,7 @@ describe("selecting several tasks", () => {
       ["One", "Two", "Three"].map(makeTask),
       { stuck: ["Two"] }
     );
-    await click("Select all 3");
+    await click("Select all");
     await select("Three");
     await click("Delete");
     const dialog = within(screen.getByRole("alertdialog"));
@@ -1035,7 +1138,7 @@ describe("selecting several tasks", () => {
       { ...makeTask("Early"), date: "2099-01-01T07:00:00" },
       { ...makeTask("Event"), googleEvent: { link: "https://a.com" } },
     ]);
-    await click("Select all 3");
+    await click("Select all");
     await click("Move");
     const dialog = within(screen.getByRole("dialog"));
     dialog.getByText(/1 task from Google Calendar can only be moved there/);
@@ -1067,7 +1170,8 @@ describe("selecting several tasks", () => {
       ],
       { path: "/?q=duck" }
     );
-    await click("Select all 120");
+    await click("Select all");
+    screen.getByText("120 selected");
     await click("Done");
     await act(() => vi.advanceTimersByTimeAsync(5000));
 
