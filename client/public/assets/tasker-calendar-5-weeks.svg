@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="368" viewBox="0 0 520 368">
+  <title>Calendar with five weeks of finished days</title>
+  <defs>
+    <path id="day" d="M0 64V32A32 32 0 0 1 32 0H64V32A32 32 0 0 1 32 64Z" />
+  </defs>
+  <!-- Days with a finished task -->
+  <g fill="#8fae9c">
+    <use href="#day" x="0" y="0" />
+    <use href="#day" x="152" y="0" />
+    <use href="#day" x="228" y="0" />
+    <use href="#day" x="456" y="0" />
+    <use href="#day" x="0" y="76" />
+    <use href="#day" x="76" y="76" />
+    <use href="#day" x="228" y="76" />
+    <use href="#day" x="304" y="76" />
+    <use href="#day" x="380" y="76" />
+    <use href="#day" x="76" y="152" />
+    <use href="#day" x="152" y="152" />
+    <use href="#day" x="228" y="152" />
+    <use href="#day" x="304" y="152" />
+    <use href="#day" x="456" y="152" />
+    <use href="#day" x="0" y="228" />
+    <use href="#day" x="76" y="228" />
+    <use href="#day" x="152" y="228" />
+    <use href="#day" x="228" y="228" />
+    <use href="#day" x="304" y="228" />
+    <use href="#day" x="380" y="228" />
+    <use href="#day" x="456" y="228" />
+    <use href="#day" x="0" y="304" />
+    <use href="#day" x="76" y="304" />
+    <use href="#day" x="152" y="304" />
+    <use href="#day" x="228" y="304" />
+  </g>
+  <!-- Other days: half see-through, so it suits the light and the dark theme's green -->
+  <g fill="#355947" fill-opacity="0.5">
+    <use href="#day" x="76" y="0" />
+    <use href="#day" x="304" y="0" />
+    <use href="#day" x="380" y="0" />
+    <use href="#day" x="152" y="76" />
+    <use href="#day" x="456" y="76" />
+    <use href="#day" x="0" y="152" />
+    <use href="#day" x="380" y="152" />
+    <use href="#day" x="380" y="304" />
+    <use href="#day" x="456" y="304" />
+  </g>
+  <!-- Today -->
+  <g fill="#f07f26">
+    <use href="#day" x="304" y="304" />
+  </g>
+</svg>

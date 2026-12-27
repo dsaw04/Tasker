@@ -14,7 +14,7 @@ import {
   generateGuestRefreshToken,
 } from "../utils/tokenUtils.js";
 import { createUserMetrics } from "../utils/userMetricUtils.js";
-import { create } from "domain";
+import { clearAuthCookies, setAuthCookies } from "../utils/authCookies.js";
 
 //Create a new user.
 export const createUser = async (req, res) => {
@@ -105,9 +105,10 @@ export const loginUser = async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    const user = await User.findOne({
-      $or: [{ username }, { email: username }],
-    });
+    // The email first, as anyone can pick a name that is someone else's email.
+    const user =
+      (await User.findOne({ email: username })) ??
+      (await User.findOne({ username }));
 
     if (!user) {
       return res
@@ -135,19 +136,7 @@ export const loginUser = async (req, res) => {
     user.refreshToken = refreshToken;
     await user.save();
 
-    res.cookie("accessToken", accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 15 * 60 * 1000,
-    });
-
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    setAuthCookies(res, accessToken, refreshToken);
 
     return res.status(200).json({ message: "Login successful!" });
   } catch (error) {
@@ -184,19 +173,7 @@ export const refreshToken = async (req, res) => {
     }
     await user.save();
 
-    res.cookie("refreshToken", newRefreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    res.cookie("accessToken", newAccessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 15 * 60 * 1000,
-    });
+    setAuthCookies(res, newAccessToken, newRefreshToken);
 
     res.status(200).json({ message: "Token Refreshed!" });
   } catch (error) {
@@ -206,26 +183,16 @@ export const refreshToken = async (req, res) => {
     res.status(403).json({ error: "Invalid refresh token" });
   }
 };
-//Logout user.
+//Logout user. The cookies always go, also when the server doesn't know the session.
 export const logoutUser = async (req, res) => {
   const refreshToken = req.cookies.refreshToken;
-
-  if (!refreshToken) {
-    return res.status(400).json({ error: "Refresh token required" });
-  }
+  clearAuthCookies(res);
 
   try {
-    const user = await User.findOneAndUpdate(
-      { refreshToken },
-      { refreshToken: null }
-    );
-
-    if (!user) {
-      return res.status(400).json({ error: "Invalid refresh token" });
+    if (refreshToken) {
+      await User.updateOne({ refreshToken }, { refreshToken: null });
     }
 
-    res.clearCookie("accessToken");
-    res.clearCookie("refreshToken");
     res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     console.error("Error during logout:", error);
@@ -254,19 +221,7 @@ export const createGuest = async (req, res) => {
 
     await guestUser.save();
 
-    res.cookie("accessToken", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 15 * 60 * 1000,
-    });
-
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "None",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    setAuthCookies(res, token, refreshToken);
 
     res.status(201).json({ message: "Guest user created successfully" });
   } catch (error) {
@@ -316,7 +271,7 @@ export const resetPassword = async (req, res) => {
     res.status(200).json({ message: "Password reset successfully." });
   } catch (error) {
     if (error.name === "TokenExpiredError") {
-      res.status(400).json({ error: "Token has expired." });
+      return res.status(400).json({ error: "Token has expired." });
     }
     res.status(400).json({ error: "Invalid token." });
   }

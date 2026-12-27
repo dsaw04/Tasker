@@ -1,0 +1,715 @@
+import {
+  focusManager,
+  onlineManager,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AxiosError } from "axios";
+import { format } from "date-fns";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GoogleEvent, Task } from "@/features/tasks/types";
+import { ThemeProvider } from "@/features/theme/theme-provider";
+import { makeAccount } from "@/test/fake-account";
+import { fakeApi } from "@/test/fake-api";
+import { createQueryClient } from "./query-client";
+import { createRoutes } from "./routes";
+
+// Pages are lazy, so the first test also waits for their modules to load.
+configure({ asyncUtilTimeout: 4000 });
+
+beforeAll(() => {
+  // Missing from jsdom, but used by Radix, sonner and Motion.
+  class FakeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", FakeObserver);
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  Element.prototype.setPointerCapture = () => {};
+  vi.stubGlobal("scrollTo", () => {});
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() {
+      return matchingQueries.has(query);
+    },
+    addEventListener: (_type: string, listener: QueryListener) =>
+      queryListeners.set(listener, query),
+    removeEventListener: (_type: string, listener: QueryListener) =>
+      queryListeners.delete(listener),
+    addListener() {},
+    removeListener() {},
+  }));
+});
+
+/** The media queries that match. None do at first, which makes it a phone. */
+const matchingQueries = new Set<string>();
+type QueryListener = (event: { matches: boolean }) => void;
+const queryListeners = new Map<QueryListener, string>();
+
+const startMatching = (query: string) => {
+  matchingQueries.add(query);
+  queryListeners.forEach((listenedQuery, listener) => {
+    if (listenedQuery === query) listener({ matches: true });
+  });
+};
+
+// The list starts with the current week, so that has to be the one of the tasks.
+beforeEach(() => {
+  vi.setSystemTime("2099-01-01T08:00:00.000Z");
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  matchingQueries.clear();
+  onlineManager.setOnline(true);
+  focusManager.setFocused(undefined);
+  // A frame that never comes would stop all animations of the tests after it.
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+});
+
+const makeTask = (description: string): Task => ({
+  _id: description,
+  description,
+  date: "2099-01-01T09:00:30.000Z",
+  status: "to-do",
+  isOverdue: false,
+});
+
+/** The settings pages can't open without it. */
+const getAccount = () => ({ status: 200, data: { user: makeAccount() } });
+
+const renderApp = (path = "/") => {
+  const queryClient = createQueryClient(() => {
+    void router.navigate("/login");
+  });
+  const router = createMemoryRouter(createRoutes(queryClient), {
+    initialEntries: [path],
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <RouterProvider router={router} />
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+  return router;
+};
+
+describe("routes", () => {
+  it("sends signed-out visitors to the login page", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 401 }),
+      "POST /users/refresh": () => ({ status: 401 }),
+    });
+    const router = renderApp();
+
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("only opens the verification page from within the sign-up flow", async () => {
+    fakeApi({});
+    const router = renderApp("/verify");
+
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("marks a ticked task as done once it can't be undone anymore", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
+    let streak = 4;
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = tasks.slice(1);
+        streak += 1;
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp("/?q=walk");
+
+    await screen.findByLabelText("Streak: 4");
+    expect(screen.queryByText("Feed the duck")).toBeNull();
+    await user.click(
+      screen.getByRole("checkbox", { name: "Mark Walk the duck as done" })
+    );
+
+    await screen.findByText("No matching tasks");
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    await screen.findByLabelText("Streak: 5");
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1);
+  });
+
+  it("brings a ticked task back without telling the server", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Marking the task as done would be an unexpected request, and throw.
+    const api = fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp();
+
+    const name = "Mark Walk the duck as done";
+    await user.click(await screen.findByRole("checkbox", { name }));
+    await screen.findByText("No pending tasks!");
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(
+      (await screen.findByRole("checkbox", { name })).ariaChecked
+    ).toBe("false");
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+  });
+
+  it("tells the server about ticked tasks before logging out", async () => {
+    let tasks = [makeTask("Walk the duck")];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/login")
+    );
+    const routes = api.calls.map(({ route }) => route);
+    const markDone = routes.indexOf("PUT /tasks/Walk the duck/mark-done");
+    expect(markDone).toBeGreaterThan(-1);
+    expect(routes.indexOf("DELETE /users/logout")).toBeGreaterThan(markDone);
+  });
+
+  it("prefills the update form and leaves an untouched date alone", async () => {
+    const updates: unknown[] = [];
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 0 } }),
+      "PUT /task/Walk the duck": ({ data }) => {
+        updates.push(JSON.parse(data));
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Walk the duck" })
+    );
+    const day = screen.getByLabelText<HTMLInputElement>("Date").value;
+    const time = screen.getByLabelText<HTMLInputElement>("Time").value;
+    expect(new Date(`${day}T${time}`).toISOString()).toBe(
+      "2099-01-01T09:00:00.000Z"
+    );
+
+    const description = screen.getByLabelText("Task description");
+    await user.clear(description);
+    await user.type(description, "Walk both ducks");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(updates).toEqual([
+      {
+        description: "Walk both ducks",
+        notes: "",
+        date: "2099-01-01T09:00:30.000Z",
+        status: "to-do",
+      },
+    ]);
+  });
+
+  it("switches to the dark theme and remembers it", async () => {
+    fakeApi({
+      "GET /users/me": getAccount,
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("link", { name: "Settings" }));
+    await user.click(await screen.findByRole("radio", { name: "Dark" }));
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("tasker:theme")).toBe("dark");
+  });
+
+  it("names a day only on its first task", async () => {
+    const tasks = [
+      { ...makeTask("Buy milk"), date: "2099-01-02T12:00:00" },
+      { ...makeTask("Pay rent"), date: "2099-01-01T12:00:00" },
+      { ...makeTask("Zip files"), date: "2099-01-01T13:00:00" },
+    ];
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    renderApp();
+
+    await screen.findByRole("heading", { name: "Pay rent" });
+    // Toasts are list items too, but outside of the page itself.
+    const getRows = () =>
+      within(screen.getByRole("main")).getAllByRole("listitem");
+    expect(getRows().map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^TodayThu 1 JanPay rent/),
+      expect.stringMatching(/^Zip files/),
+      expect.stringMatching(/^TomorrowFri 2 JanBuy milk/),
+    ]);
+
+    cleanup();
+    renderApp("/?sort=alphabetical");
+    await screen.findByRole("heading", { name: "Pay rent" });
+    expect(getRows()[0].textContent).toMatch(/^TomorrowFri 2 JanBuy milk/);
+  });
+
+  it("lists the month or week that the calendar shows", async () => {
+    startMatching("(min-width: 64rem)");
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: {
+          data: [
+            { ...makeTask("Pay rent"), date: "2099-01-01T12:00:00" },
+            { ...makeTask("Buy milk"), date: "2099-01-20T12:00:00" },
+            { ...makeTask("Ski trip"), date: "2099-02-20T12:00:00" },
+          ],
+        },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+    const click = (name: string) =>
+      user.click(screen.getByRole("button", { name }));
+    // Tasks that leave the list are still there while they slide out.
+    const expectTasks = (...names: string[]) =>
+      waitFor(() =>
+        expect(
+          within(screen.getByRole("main"))
+            .queryAllByRole("checkbox")
+            .map((box) => box.getAttribute("aria-label"))
+        ).toEqual(names.map((name) => `Mark ${name} as done`))
+      );
+
+    await screen.findByRole("heading", { name: "Pay rent" });
+    await expectTasks("Pay rent", "Buy milk");
+    await user.click(screen.getByRole("radio", { name: "Week" }));
+    await expectTasks("Pay rent");
+    await click("Next week");
+    await expectTasks();
+    screen.getByText("No tasks in this week");
+    await user.click(screen.getByRole("radio", { name: "Month" }));
+    await click("Next month");
+    await expectTasks("Ski trip");
+
+    // A selected day only narrows the month down, and the arrows let go of it.
+    await click("Friday 20 February, has tasks");
+    expect(router.state.location.search).toBe("?date=2099-02-20");
+    await click("Friday 20 February, has tasks");
+    expect(router.state.location.search).toBe("?shown=2099-02-20");
+    await click("Friday 20 February, has tasks");
+    await click("Previous month");
+    await expectTasks("Pay rent", "Buy milk");
+
+    // Offered in other months and weeks only.
+    expect(screen.queryByRole("button", { name: "Back to today" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "Week" }));
+    await click("Next week");
+    await click("Back to today");
+    await expectTasks("Pay rent");
+    expect(router.state.location.search).toBe("?view=week");
+    expect(screen.queryByRole("button", { name: "Back to today" })).toBeNull();
+  });
+
+  it("marks a ticked task as done when leaving for the settings", async () => {
+    let tasks = [makeTask("Walk the duck")];
+    const api = fakeApi({
+      "GET /users/me": getAccount,
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("checkbox", {
+        name: "Mark Walk the duck as done",
+      })
+    );
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+
+    await screen.findByRole("heading", { name: "Settings" });
+    await waitFor(() =>
+      expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
+    );
+  });
+
+  it("sends ticked tasks one at a time", async () => {
+    let tasks = [makeTask("One"), makeTask("Two"), makeTask("Three")];
+    let open = 0;
+    let mostOpen = 0;
+    const markDone = (name: string) => async () => {
+      open += 1;
+      mostOpen = Math.max(mostOpen, open);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open -= 1;
+      tasks = tasks.filter(({ _id }) => _id !== name);
+      return { status: 200 };
+    };
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/One/mark-done": markDone("One"),
+      "PUT /tasks/Two/mark-done": markDone("Two"),
+      "PUT /tasks/Three/mark-done": markDone("Three"),
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+
+    for (const checkbox of await screen.findAllByRole("checkbox")) {
+      await user.click(checkbox);
+    }
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(tasks).toEqual([]);
+    expect(mostOpen).toBe(1);
+  });
+
+  it("tells the server in time about a task that is almost due", async () => {
+    const task = {
+      ...makeTask("Walk the duck"),
+      date: new Date(Date.now() + 1000).toISOString(),
+    };
+    let tasks = [task];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = [];
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await waitFor(
+      () => expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1),
+      { timeout: 400 }
+    );
+  });
+
+  it("doesn't show a finished task again after a visit to the settings", async () => {
+    let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
+    const api = fakeApi({
+      "GET /users/me": getAccount,
+      "GET /tasks": async () => {
+        const data = tasks;
+        // Slow, so that a list from before would be on screen for a while.
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return { status: 200, data: { data } };
+      },
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /tasks/Walk the duck/mark-done": () => {
+        tasks = tasks.slice(1);
+        return { status: 200 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    const name = "Mark Walk the duck as done";
+    await user.click(await screen.findByRole("checkbox", { name }));
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await waitFor(() =>
+      expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
+    );
+    await user.click(screen.getByRole("link", { name: "Back to tasks" }));
+
+    await screen.findByRole("heading", { name: "Feed the duck" });
+    expect(screen.queryByRole("checkbox", { name })).toBeNull();
+  });
+
+  it("reads the streak only after the tasks when the user returns", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let streak = 12;
+    let isDue = false;
+    fakeApi({
+      "GET /tasks": async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (isDue) streak = 0;
+        return { status: 200, data: { data: [makeTask("Walk the duck")] } };
+      },
+      "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
+    });
+    renderApp();
+    await screen.findByLabelText("Streak: 12");
+
+    isDue = true;
+    act(() => focusManager.setFocused(false));
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    act(() => focusManager.setFocused(true));
+    await screen.findByLabelText("Streak: 0");
+  });
+
+  it("keeps the form open when the layout changes", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Walk");
+    act(() => startMatching("(min-width: 48rem)"));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Task description").value
+    ).toBe("Walk");
+  });
+
+  it.each([
+    ["starts a new task on the selected day", "2099-03-04", "2099-03-04T09:00"],
+    ["starts a new task now when the selected day is over", "2020-03-04", null],
+  ])("%s", async (_name, day, expected) => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp(`/?date=${day}`);
+
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    const getValue = (label: string) =>
+      screen.getByLabelText<HTMLInputElement>(label).value;
+    const date = `${getValue("Date")}T${getValue("Time")}`;
+    if (expected) expect(date).toBe(expected);
+    else expect(Math.abs(Date.parse(date) - Date.now())).toBeLessThan(120_000);
+  });
+
+  it("can undo a tick while the form is open", async () => {
+    const api = fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Feed");
+    await user.click(screen.getByText("Undo"));
+
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Task description").value
+    ).toBe("Feed");
+    await user.keyboard("{Escape}");
+    await screen.findByRole("checkbox", { name: "Mark Walk the duck as done" });
+    expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(0);
+  });
+
+  it("says so when a task can't be saved offline", async () => {
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [makeTask("Walk the duck")] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /task/Walk the duck": (config) => {
+        throw new AxiosError("Network Error", "ERR_NETWORK", config);
+      },
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Walk the duck" })
+    );
+    act(() => onlineManager.setOnline(false));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
+
+    await screen.findByText(/Can't reach the server/);
+    await dialog.findByRole("button", { name: "Save changes" });
+  });
+});
+
+describe("notes", () => {
+  const openWith = (task: Partial<Task>) => {
+    let saved = { ...makeTask("Kitchen"), ...task };
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [saved] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /task/Kitchen": ({ data }) => {
+        saved = { ...saved, ...JSON.parse(data) };
+        return { status: 200 };
+      },
+    });
+    renderApp();
+    return userEvent.setup();
+  };
+
+  it("open and close below the task", async () => {
+    const user = openWith({ notes: "- call <b>Sam</b>\n- see https://a.com/b." });
+    const title = await screen.findByRole("button", { name: "Kitchen, notes" });
+    expect(title.getAttribute("aria-expanded")).toBe("false");
+    await user.click(title);
+    expect(title.getAttribute("aria-expanded")).toBe("true");
+
+    const notes = within(screen.getByRole("region", { name: "Notes for Kitchen" }));
+    notes.getByText(/- call <b>Sam<\/b>/);
+    expect(notes.getByRole("link").getAttribute("href")).toBe("https://a.com/b");
+
+    await user.keyboard("{Escape}");
+    expect(title.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("can be changed from where they are read, and cleared", async () => {
+    const user = openWith({ notes: "Call Sam" });
+    await user.click(
+      await screen.findByRole("button", { name: "Kitchen, notes" })
+    );
+    await user.click(screen.getByRole("button", { name: "Edit notes" }));
+    const field = screen.getByLabelText<HTMLTextAreaElement>("Notes (optional)");
+    expect(document.activeElement).toBe(field);
+    await user.type(field, " today", { initialSelectionStart: 8 });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Call Sam today");
+
+    await user.click(screen.getByRole("button", { name: "Edit Kitchen" }));
+    await user.clear(screen.getByLabelText("Notes (optional)"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: /, notes/ })).toBeNull()
+    );
+    screen.getByRole("heading", { name: "Kitchen" });
+  });
+
+  it("don't get cut off when they are too long", async () => {
+    const user = openWith({});
+    await user.click(await screen.findByRole("button", { name: "Edit Kitchen" }));
+    fireEvent.change(screen.getByLabelText("Notes (optional)"), {
+      target: { value: "x".repeat(5001) },
+    });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Notes can be up to 5,000 characters.");
+  });
+});
+
+describe("tasks from Google Calendar", () => {
+  const link = "https://calendar.google.com/e1";
+  const openWith = (googleEvent: Partial<GoogleEvent>, canReply = true) => {
+    let event: GoogleEvent = { link, ...googleEvent };
+    const replies: unknown[] = [];
+    fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [{ ...makeTask("Dentist"), googleEvent: event, notes: "Bring card" }] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "PUT /calendar/replies/Dentist": ({ data }) => {
+        if (!canReply) return { status: 409, data: { error: "Not allowed" } };
+        const { reply } = JSON.parse(data);
+        replies.push(reply);
+        event = { ...event, reply };
+        return { status: 200 };
+      },
+    });
+    renderApp();
+    return { user: userEvent.setup(), replies };
+  };
+
+  it("can be ticked and deleted, but are edited in Google", async () => {
+    const { user } = openWith({ startsAt: "2099-01-01T08:30:00.000Z" });
+    await screen.findByAltText("From Google Calendar");
+    expect(screen.getByLabelText("Mark Dentist as done")).toBeTruthy();
+    expect(screen.queryByText("To-Do")).toBeNull();
+    expect(screen.queryByLabelText("Edit Dentist")).toBeNull();
+    expect(
+      screen
+        .getByLabelText("Edit Dentist in Google Calendar")
+        .getAttribute("href")
+    ).toBe(link);
+    const time = (date: string) => format(new Date(date), "h:mm aaa");
+    screen.getByText(time("2099-01-01T08:30:00Z"));
+    screen.getByText(`to ${time("2099-01-01T09:00:30Z")}`);
+
+    await user.click(screen.getByRole("button", { name: "Dentist, notes" }));
+    expect(
+      screen.getByRole("link", { name: "Edit in Google" }).getAttribute("href")
+    ).toBe(link);
+    expect(screen.queryByRole("button", { name: "Edit notes" })).toBeNull();
+
+    await user.click(screen.getByLabelText("Delete Dentist"));
+    await screen.findByText(/Its event stays in Google Calendar/);
+  });
+
+  it("can be invites, which are answered first", async () => {
+    const { user, replies } = openWith({ organizer: "Sam Lee", reply: "needsAction" });
+    await screen.findByText("From Sam Lee");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const click = async (name: string) =>
+      user.click(await screen.findByRole("button", { name }));
+
+    await click("Maybe");
+    await screen.findByLabelText("Mark Dentist as done");
+    await click("Change reply to Dentist");
+    await click("Accept");
+    await click("Decline Dentist");
+    await screen.findByText("Declined");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await click("Undo decline of Dentist");
+    await screen.findByRole("button", { name: "Accept" });
+    await waitFor(() =>
+      expect(replies).toEqual(["tentative", "accepted", "declined", "needsAction"])
+    );
+  });
+
+  it("takes an answer back that couldn't be sent", async () => {
+    const { user } = openWith({ organizer: "Sam Lee", reply: "needsAction" }, false);
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    await screen.findByText("Not allowed");
+    await screen.findByRole("button", { name: "Accept" });
+  });
+});

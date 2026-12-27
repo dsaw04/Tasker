@@ -1,0 +1,19 @@
+title = "Tasker"
+
+[extend]
+useDefault = true
+
+# The default rules don't cover the two rules below.
+[[rules]]
+id = "connection-string-password"
+description = "Database or queue URL with a password in it"
+regex = '''(?i)\b(?:mongodb(?:\+srv)?|amqps?|rediss?|postgres(?:ql)?|mysql)://[^\s:/@"'<>]*:([^\s@"'<>$]{6,})@[^\s"'<>]+'''
+secretGroup = 1
+keywords = ["mongodb", "amqp", "redis", "postgres", "mysql"]
+
+[[rules]]
+id = "render-deploy-hook"
+description = "Render deploy hook, which lets anyone start a deploy"
+regex = '''api\.render\.com/deploy/srv-[a-z0-9]+\?key=([A-Za-z0-9_-]+)'''
+secretGroup = 1
+keywords = ["api.render.com"]

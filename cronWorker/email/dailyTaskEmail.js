@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import { connectRabbitMQ } from "../utils/rabbitmq.js";
-import { getTasksForToday } from "../utils/getTaskForToday.js";
+import {
+  getDueDailyEmails,
+  markDailyEmailHandled,
+} from "../utils/getDueDailyEmails.js";
 import { publishEmailTask } from "../utils/emailPublisher.js";
 
 dotenv.config();
@@ -32,11 +35,14 @@ const startDailyEmail = async () => {
     await connectMongoDB();
     const rabbitMQConnection = await connectRabbitMQ();
 
-    const usersWithTasks = await getTasksForToday();
+    const now = new Date();
+    const dueEmails = await getDueDailyEmails(now);
 
-    for (const user of usersWithTasks) {
-      const { email, username, tasks } = user;
-      await publishEmailTask(email, username, tasks);
+    for (const { userId, email, username, tasks, timeZone } of dueEmails) {
+      if (tasks.length > 0) {
+        await publishEmailTask(email, username, tasks, timeZone);
+      }
+      await markDailyEmailHandled(userId, now);
     }
 
     await mongoose.connection.close();

@@ -1,4 +1,4 @@
-import Task from "../models/taskModel.js";
+import Task, { MAX_NOTES_LENGTH } from "../models/taskModel.js";
 import User from "../models/userModel.js";
 import mongoose from "mongoose";
 import {
@@ -6,17 +6,29 @@ import {
   isDuplicateTask,
   isTodayOrFuture,
 } from "../utils/taskUtils.js";
-import { incrementUserStreak } from "../utils/userMetricUtils.js";
+import { syncBeforeReading } from "../google/taskSync.js";
+import { closeTask } from "../utils/pastTaskUtils.js";
+
+const areNotesValid = (notes) =>
+  notes === undefined ||
+  (typeof notes === "string" && notes.length <= MAX_NOTES_LENGTH);
 
 //Create a new task for a given user. Ensures the task is a valid task for the future.
 export const create = async (req, res) => {
   try {
-    const { description, date, status } = req.body;
+    const { description, notes, date, status } = req.body;
 
     if (!description || !date) {
       return res.status(400).json({
         success: false,
         message: "Description and date are required.",
+      });
+    }
+
+    if (!areNotesValid(notes)) {
+      return res.status(400).json({
+        success: false,
+        message: `Notes can be up to ${MAX_NOTES_LENGTH} characters.`,
       });
     }
 
@@ -36,6 +48,7 @@ export const create = async (req, res) => {
 
     const newTask = new Task({
       description,
+      notes,
       date,
       status,
       user: req.user,
@@ -60,6 +73,8 @@ export const create = async (req, res) => {
 //Fetch all of a given user's tasks.
 export const getAllTasks = async (req, res) => {
   try {
+    // First, as a task can have been moved to a later time in Google.
+    await syncBeforeReading(req.user);
     await handleOverdueTasks(req.user);
     const tasks = await Task.find({ user: req.user });
 
@@ -128,7 +143,7 @@ export const searchTasks = async (req, res) => {
 export const updateTask = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    const { description, notes, date, status } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -146,11 +161,34 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    if (updates.date && new Date(updates.date) > new Date()) {
+    if (!areNotesValid(notes)) {
+      return res.status(400).json({
+        success: false,
+        message: `Notes can be up to ${MAX_NOTES_LENGTH} characters.`,
+      });
+    }
+
+    if (date && new Date(date) > new Date()) {
       task.isOverdue = false;
     }
 
-    Object.assign(task, updates);
+    // Only these, as the other fields are not up to the client.
+    task.set({
+      ...(description !== undefined && { description }),
+      ...(notes !== undefined && { notes }),
+      ...(date !== undefined && { date }),
+      ...(status !== undefined && { status }),
+    });
+    if (
+      task.googleEvent &&
+      ["description", "notes", "date"].some((field) => task.isModified(field))
+    ) {
+      // The next sync would undo it.
+      return res.status(403).json({
+        success: false,
+        message: "Change this task in Google Calendar instead.",
+      });
+    }
     await task.save();
 
     res.status(200).json({
@@ -167,7 +205,7 @@ export const updateTask = async (req, res) => {
   }
 };
 
-//Delete a given user task.
+//Delete a given user task. It can be restored until its retention is over.
 export const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
@@ -181,14 +219,12 @@ export const deleteTask = async (req, res) => {
 
     const task = await Task.findOne({ _id: id, user: req.user });
 
-    if (!task) {
+    if (!task || !(await closeTask(task, "deleted"))) {
       return res.status(404).json({
         success: false,
         message: "Task not found or unauthorized access.",
       });
     }
-
-    await task.deleteOne();
 
     res.status(200).json({
       success: true,
@@ -205,7 +241,7 @@ export const deleteTask = async (req, res) => {
   }
 };
 
-//Marks a task as done.
+//Marks a task as done. This adds to the streak if the task is not overdue.
 export const markDone = async (req, res) => {
   try {
     const { id } = req.params;
@@ -218,19 +254,13 @@ export const markDone = async (req, res) => {
     }
 
     const task = await Task.findOne({ _id: id, user: req.user });
-    if (!task) {
+    if (!task || !(await closeTask(task, "completed"))) {
       return res.status(404).json({
         success: false,
         message: "Task not found or unauthorized access.",
       });
     }
 
-    // Increment streak only if task is **not overdue**
-    if (!task.isOverdue) {
-      await incrementUserStreak(req.user);
-    }
-
-    await task.deleteOne();
     return res.status(200).json({
       success: true,
       message: "Task marked as done and streak updated successfully!",

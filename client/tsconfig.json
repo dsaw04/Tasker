@@ -5,6 +5,9 @@
     { "path": "./tsconfig.node.json" }
   ],
   "compilerOptions": {
-    "lib": ["DOM", "ES2023"]
+    "lib": ["DOM", "ES2023"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   }
 }

@@ -8,13 +8,15 @@ Tasker is a task management and productivity application designed to help users 
 
 - Task Management: Create, update, delete, and manage tasks with deadlines and priorities.
 
-- Automated Email Notifications: Daily email reminders for pending tasks.
+- Past Tasks: Completed and deleted tasks can be restored until they are permanently deleted.
+
+- Automated Email Notifications: Daily email reminders for pending tasks, at a time and in a time zone of your choice.
 
 - Background Workers:
 
   - Cleanup Worker: Periodically removes inactive users and outdated data.
 
-  - Email Worker: Queues and processes task reminder emails.
+  - Email Worker: Queues and processes task reminder emails. Run `cronWorker/email/dailyTaskEmail.js` every 15 minutes or so, as each user picks their own time. If it runs once a day, everyone gets their email at that moment instead.
 
   - Scalable and Modular Architecture: Backend is structured for maintainability and scalability.
 
@@ -36,9 +38,15 @@ Tasker is a task management and productivity application designed to help users 
 
 ### Frontend
 
-- React with TypeScript
+- React 19 with TypeScript
 
-- Tailwind CSS for styling
+- React Router for routing and route loaders
+
+- TanStack Query for server state
+
+- Tailwind CSS and shadcn/ui for styling and components
+
+- React Hook Form and Zod for forms
 
 - Deployment & CI/CD
 
@@ -55,6 +63,10 @@ Tasker/
 ├── client/                 # Frontend (React)
 │   ├── public/             # Static assets
 │   ├── src/                # Application source code
+│   │   ├── app/            # Router, query client and app shell
+│   │   ├── features/       # Auth, tasks and streak
+│   │   ├── components/     # Shared components (ui/ is shadcn/ui)
+│   │   ├── lib/            # API client and helpers
 ├── server/                 # Backend (Node.js)
 │   ├── models/             # Database schemas
 │   ├── routes/             # API endpoints

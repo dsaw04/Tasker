@@ -68,6 +68,33 @@ const userSchema = new mongoose.Schema({
   guestEditLimit: {
     type: Number,
   },
+  settings: {
+    // How long completed and deleted tasks are kept.
+    taskRetention: {
+      type: String,
+      enum: ["week", "month", "quarter", "never"],
+      default: "month",
+    },
+    dailyEmail: {
+      isEnabled: {
+        type: Boolean,
+        default: true,
+      },
+      // Time of day in timeZone, or in UTC if the user hasn't picked one.
+      time: {
+        type: String,
+        default: "08:00",
+      },
+      timeZone: {
+        type: String,
+        default: null,
+      },
+    },
+  },
+  // The daily email is taken care of for every send time up to this moment.
+  dailyEmailHandledAt: {
+    type: Date,
+  },
 });
 
 const User = mongoose.model("User", userSchema);

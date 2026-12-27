@@ -2,6 +2,9 @@ import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import taskRoute from "./routes/taskRoutes.js";
+import pastTaskRoute from "./routes/pastTaskRoutes.js";
+import accountRoute from "./routes/accountRoutes.js";
+import calendarRoute from "./routes/calendarRoutes.js";
 import userRoute from "./routes/userRoutes.js";
 import userMetricRoute from "./routes/userMetricRoutes.js";
 import cors from "cors";
@@ -52,5 +55,8 @@ await connectMongoDB()
 
 // Routes
 app.use("/api", taskRoute);
+app.use("/api/past-tasks", pastTaskRoute);
+app.use("/api/calendar", calendarRoute);
+app.use("/api/users/me", accountRoute);
 app.use("/api/users", userRoute);
 app.use("/api/metrics", userMetricRoute);
