@@ -22,7 +22,7 @@ interface SelectionBarProps {
   onEnd: () => void;
 }
 
-/** What to do with the selected tasks. On phones it is the bottom bar. */
+/** What to do with the selected tasks. On phones it replaces the bottom bar. */
 export function SelectionBar({
   tasks,
   maxCount,
@@ -39,6 +39,7 @@ export function SelectionBar({
   return (
     <motion.div
       role="group"
+      data-selection-bar
       aria-label="Selected tasks"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}

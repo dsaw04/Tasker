@@ -4,6 +4,7 @@ import {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { apiClient } from "@/lib/api-client";
+import { makeAccount } from "./fake-account";
 
 interface Reply {
   status: number;
@@ -14,8 +15,9 @@ type Handler = (
   config: InternalAxiosRequestConfig
 ) => Reply | Promise<Reply>;
 
-/** For everything that isn't about Google Calendar. */
-const WITHOUT_CALENDAR: Record<string, Handler> = {
+/** For everything that isn't about the account or Google Calendar. */
+const DEFAULTS: Record<string, Handler> = {
+  "GET /users/me": () => ({ status: 200, data: { user: makeAccount() } }),
   "GET /calendar": () => ({ status: 200, data: { calendar: { state: "off" } } }),
 };
 
@@ -30,7 +32,7 @@ export const fakeApi = (handlers: Record<string, Handler>) => {
     const route = `${config.method?.toUpperCase()} ${config.url}`;
     calls.push({ route, config });
 
-    const handler = { ...WITHOUT_CALENDAR, ...handlers }[route];
+    const handler = { ...DEFAULTS, ...handlers }[route];
     if (!handler) throw new Error(`Unexpected request: ${route}`);
 
     const reply = await handler(config);

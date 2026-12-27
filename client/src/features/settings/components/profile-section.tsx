@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { useState } from "react";
+import { AccountAvatar } from "@/components/account-avatar";
 import { Input } from "@/components/ui/input";
 import { useAccount, useUpdateName } from "../api";
 import { SettingsButton } from "./settings-button";
@@ -23,12 +24,7 @@ export function ProfileSection() {
   return (
     <SettingsSection id="profile">
       <div className="flex items-center gap-4 border-t pt-5 pb-3.5">
-        <div
-          aria-hidden="true"
-          className="flex size-16 flex-none items-center justify-center rounded-full bg-primary text-[26px] font-semibold text-primary-foreground"
-        >
-          {savedName.charAt(0).toUpperCase()}
-        </div>
+        <AccountAvatar name={savedName} className="size-16 text-[26px]" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-lg/[25px] font-semibold wrap-anywhere">
             {savedName}

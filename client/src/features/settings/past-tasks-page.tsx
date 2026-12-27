@@ -34,8 +34,7 @@ export default function PastTasksPage() {
     <>
       <SettingsHeading
         title="Completed and deleted tasks"
-        backTo="/settings#tasks"
-        backLabel="Settings"
+        back={{ to: "/settings#tasks", label: "Settings" }}
       />
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6">

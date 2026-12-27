@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { toast } from "sonner";
 import { useMarkTasksDone } from "../api";
 import { countTasks } from "../task-view";
@@ -33,6 +34,8 @@ interface TaskCompletionProps {
   onHide: (id: number) => void;
   /** Called once the tasks were undone, or marked as done on the server. */
   onSettled: (id: number) => void;
+  /** Called when the server couldn't be told. */
+  onFailed: (id: number) => void;
 }
 
 /** Offers to undo ticked tasks, then marks them as done. Renders only a toast. */
@@ -42,7 +45,12 @@ export function TaskCompletion({
   isUrgent,
   onHide,
   onSettled,
+  onFailed,
 }: TaskCompletionProps) {
+  // Going to another page ends the undo time as well.
+  const { pathname } = useLocation();
+  const [startedOn] = useState(pathname);
+  const isDue = isUrgent || pathname !== startedOn;
   // The task that is due first decides for all of them.
   const [undoDelay] = useState(() => Math.min(...tasks.map(getUndoDelay)));
   const { mutate } = useMarkTasksDone(tasks);
@@ -53,14 +61,20 @@ export function TaskCompletion({
   const toastId = useId();
 
   useEffect(() => {
+    // Too late to undo, also when logging out is called off after all.
+    if (isCommitted.current) return;
+
     const commit = () => {
       if (isCommitted.current) return;
       isCommitted.current = true;
       onHide(id);
-      mutate(undefined, { onSettled: () => onSettled(id) });
+      mutate(undefined, {
+        onSuccess: () => onSettled(id),
+        onError: () => onFailed(id),
+      });
     };
 
-    if (isUrgent || undoDelay === 0) {
+    if (isDue || undoDelay === 0) {
       commit();
       return;
     }
@@ -104,13 +118,14 @@ export function TaskCompletion({
     tasks,
     toastId,
     undoDelay,
-    isUrgent,
+    isDue,
     mutate,
     onHide,
     onSettled,
+    onFailed,
   ]);
 
-  // Going to another page ends the undo time as well, or the tick would be lost.
+  // The session can end before the undo time does, and the tick would be lost.
   useEffect(() => {
     isMounted.current = true;
     return () => {

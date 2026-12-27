@@ -9,13 +9,7 @@ import { TasksSection } from "./components/tasks-section";
 export default function SettingsPage() {
   return (
     <>
-      <SettingsHeading
-        title="Settings"
-        backTo="/"
-        backLabel="Back to tasks"
-        // The sidebar has this link too.
-        backClassName="lg:hidden"
-      />
+      <SettingsHeading title="Settings" />
       <ProfileSection />
       <AppearanceSection />
       <TasksSection />
