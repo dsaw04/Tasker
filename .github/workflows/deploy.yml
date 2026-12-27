@@ -1,0 +1,43 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy ${{ matrix.service }}
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: backend, hook: RENDER_DEPLOY_HOOK_BACKEND }
+          - { service: frontend, hook: RENDER_DEPLOY_HOOK_FRONTEND }
+    steps:
+      - name: Trigger the Render deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets[matrix.hook] }}
+          HOOK_NAME: ${{ matrix.hook }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::error::The secret $HOOK_NAME is not set"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 60 --output /dev/null -X POST "$DEPLOY_HOOK"
