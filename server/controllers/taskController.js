@@ -1,10 +1,12 @@
 import Task, { MAX_NOTES_LENGTH } from "../models/taskModel.js";
 import User from "../models/userModel.js";
+import { matchedData } from "express-validator";
 import mongoose from "mongoose";
 import {
   handleOverdueTasks,
   isDuplicateTask,
-  isTodayOrFuture,
+  pickDate,
+  toTaskDate,
 } from "../utils/taskUtils.js";
 import { syncBeforeReading } from "../google/taskSync.js";
 import { closeTask } from "../utils/pastTaskUtils.js";
@@ -12,6 +14,12 @@ import { closeTask } from "../utils/pastTaskUtils.js";
 const areNotesValid = (notes) =>
   notes === undefined ||
   (typeof notes === "string" && notes.length <= MAX_NOTES_LENGTH);
+
+const sendPastDate = (res) =>
+  res.status(400).json({
+    success: false,
+    message: "Date cannot be in the past.",
+  });
 
 //Create a new task for a given user. Ensures the task is a valid task for the future.
 export const create = async (req, res) => {
@@ -32,14 +40,10 @@ export const create = async (req, res) => {
       });
     }
 
-    if (!isTodayOrFuture(date)) {
-      return res.status(400).json({
-        success: false,
-        message: "Date cannot be in the past.",
-      });
-    }
+    const taskDate = toTaskDate(date);
+    if (!taskDate) return sendPastDate(res);
 
-    if (await isDuplicateTask(req.user, description, date)) {
+    if (await isDuplicateTask(req.user, description, taskDate)) {
       return res.status(400).json({
         success: false,
         message: "Duplicate task exists.",
@@ -49,7 +53,7 @@ export const create = async (req, res) => {
     const newTask = new Task({
       description,
       notes,
-      date,
+      date: taskDate,
       status,
       user: req.user,
     });
@@ -59,6 +63,7 @@ export const create = async (req, res) => {
     res.status(201).json({
       success: true,
       message: "Task created successfully.",
+      data: newTask,
     });
   } catch (err) {
     console.error("Error creating task:", err.message);
@@ -168,20 +173,18 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    if (date && new Date(date) > new Date()) {
-      task.isOverdue = false;
-    }
-
     // Only these, as the other fields are not up to the client.
     task.set({
       ...(description !== undefined && { description }),
       ...(notes !== undefined && { notes }),
-      ...(date !== undefined && { date }),
       ...(status !== undefined && { status }),
     });
+    const isMoved =
+      date !== undefined && new Date(date).getTime() !== task.date.getTime();
     if (
       task.googleEvent &&
-      ["description", "notes", "date"].some((field) => task.isModified(field))
+      (isMoved ||
+        ["description", "notes"].some((field) => task.isModified(field)))
     ) {
       // The next sync would undo it.
       return res.status(403).json({
@@ -189,6 +192,7 @@ export const updateTask = async (req, res) => {
         message: "Change this task in Google Calendar instead.",
       });
     }
+    if (isMoved && !pickDate(task, date)) return sendPastDate(res);
     await task.save();
 
     res.status(200).json({
@@ -268,6 +272,54 @@ export const markDone = async (req, res) => {
   } catch (err) {
     console.error("Error marking task as done:", err.message);
     return res.status(500).json({
+      success: false,
+      message: "Server error occurred.",
+      error: err.message,
+    });
+  }
+};
+
+//What can be done with several tasks at once. Each returns whether it worked.
+const BULK_ACTIONS = {
+  complete: (task) => closeTask(task, "completed"),
+  delete: (task) => closeTask(task, "deleted"),
+  move: async (task, { date }) => {
+    // The next sync would undo it.
+    if (task.googleEvent || !date || !pickDate(task, date)) return false;
+    await task.save();
+    return true;
+  },
+};
+
+//Do the same with several tasks. Answers which ones it worked for, as one that
+//can't be changed doesn't stop the others.
+export const changeTasks = async (req, res) => {
+  try {
+    const { action, tasks: items } = matchedData(req);
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+    const tasks = await Task.find({
+      _id: { $in: [...itemsById.keys()] },
+      user: req.user,
+    });
+
+    const results = await Promise.all(
+      tasks.map(async (task) => {
+        try {
+          return await BULK_ACTIONS[action](task, itemsById.get(task.id));
+        } catch (err) {
+          console.error(`Error in bulk ${action}:`, err.message);
+          return false;
+        }
+      })
+    );
+
+    res.status(200).json({
+      success: true,
+      data: { changedIds: tasks.filter((_, i) => results[i]).map(({ id }) => id) },
+    });
+  } catch (err) {
+    console.error("Error changing tasks:", err.message);
+    res.status(500).json({
       success: false,
       message: "Server error occurred.",
       error: err.message,

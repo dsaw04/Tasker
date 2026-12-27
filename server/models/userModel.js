@@ -10,7 +10,7 @@ const userSchema = new mongoose.Schema({
   email: {
     type: String,
     required: function () {
-      return this.role !== "guest" && !this.githubId;
+      return !this.githubId;
     },
     unique: true,
     lowercase: true,
@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema({
   password: {
     type: String,
     required: function () {
-      return this.role !== "guest" && !this.googleId && !this.githubId;
+      return !this.googleId && !this.githubId;
     },
   },
   googleId: {
@@ -31,7 +31,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ["user", "admin", "guest"],
+    enum: ["user", "admin"],
     default: "user",
   },
   refreshToken: {
@@ -61,12 +61,6 @@ const userSchema = new mongoose.Schema({
   },
   verificationTokenExpires: {
     type: Date,
-  },
-  guestTaskLimit: {
-    type: Number,
-  },
-  guestEditLimit: {
-    type: Number,
   },
   settings: {
     // How long completed and deleted tasks are kept.

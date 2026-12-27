@@ -23,7 +23,7 @@ export const replyToInvite = async (userId, taskId, reply) => {
     const me = attendees.find(({ self }) => self);
     if (!me) return false;
 
-    // Leaving out the other guests means that only this answer changes.
+    // Leaving out the other attendees means that only this answer changes.
     await api.patch(path, {
       attendeesOmitted: true,
       attendees: [{ ...me, responseStatus: reply }],

@@ -251,6 +251,42 @@ describe("routes", () => {
     ]);
   });
 
+  it.each([
+    ["saves a task for now at the time of saving", 90_000, true],
+    ["keeps a time that is still to come", 20_000, false],
+  ])("%s", async (_name, wait, isNow) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime("2099-01-01T08:00:10.000Z");
+    const added: { date: string }[] = [];
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "POST /task": ({ data }) => {
+        added.push(JSON.parse(data));
+        return { status: 201 };
+      },
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp();
+
+    // Starts out with the next minute, 08:01.
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Walk");
+    await act(() => vi.advanceTimersByTimeAsync(wait));
+    const before = Date.now();
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Add task" }));
+
+    await waitFor(() => expect(added).toHaveLength(1));
+    const date = Date.parse(added[0].date);
+    if (isNow) {
+      expect(date).toBeGreaterThanOrEqual(before);
+      expect(date).toBeLessThanOrEqual(Date.now());
+    } else {
+      expect(added[0].date).toBe("2099-01-01T08:01:00.000Z");
+    }
+  });
+
   it("switches to the dark theme and remembers it", async () => {
     fakeApi({
       "GET /users/me": getAccount,
@@ -711,5 +747,148 @@ describe("tasks from Google Calendar", () => {
     await user.click(await screen.findByRole("button", { name: "Accept" }));
     await screen.findByText("Not allowed");
     await screen.findByRole("button", { name: "Accept" });
+  });
+});
+
+describe("selecting several tasks", () => {
+  /** A server that does as it is told, except for the tasks in `stuck`. */
+  const open = async (
+    tasks: Task[],
+    { path = "/", stuck = [] as string[] } = {}
+  ) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let streak = 4;
+    const requests: { action: string; tasks: { id: string; date?: string }[] }[] = [];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak } }),
+      "POST /tasks/bulk": ({ data }) => {
+        const request = JSON.parse(data);
+        requests.push(request);
+        const items = new Map<string, { date?: string }>(
+          request.tasks
+            .filter(({ id }: { id: string }) => !stuck.includes(id))
+            .map((item: { id: string }) => [item.id, item])
+        );
+        if (request.action === "complete") streak += items.size;
+        tasks =
+          request.action === "move"
+            ? tasks.map((task) => ({ ...task, ...items.get(task._id) }))
+            : tasks.filter(({ _id }) => !items.has(_id));
+        return { status: 200, data: { data: { changedIds: [...items.keys()] } } };
+      },
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderApp(path);
+    await user.click(
+      await screen.findByRole("button", { name: "Sort or select tasks" })
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Select tasks" }));
+    const click = async (name: string) =>
+      user.click(await screen.findByRole("button", { name }));
+    const select = (name: string) =>
+      user.click(screen.getByRole("checkbox", { name: `Select ${name}` }));
+    return { api, requests, user, click, select };
+  };
+  const ids = (request: { tasks: { id: string }[] }) =>
+    request.tasks.map(({ id }) => id);
+
+  it("completes them together, with one undo", async () => {
+    const { requests, click, select } = await open(
+      ["One", "Two", "Three"].map(makeTask)
+    );
+    expect(screen.queryByRole("checkbox", { name: /as done/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete One" })).toBeNull();
+    await select("One");
+    await select("Two");
+    screen.getByText("2 selected");
+    await click("Done");
+
+    await screen.findByText("Completing 2 tasks");
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Two" })).toBeNull()
+    );
+    await click("Undo");
+    await screen.findByRole("checkbox", { name: "Mark Two as done" });
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+    expect(requests).toEqual([]);
+
+    await click("Sort or select tasks");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Select tasks" }));
+    await click("Select all 3");
+    await click("Done");
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    await screen.findByLabelText("Streak: 7");
+    await screen.findByText("3 tasks marked as done");
+    expect(requests.map(ids)).toEqual([["One", "Two", "Three"]]);
+  });
+
+  it("deletes them after asking once, and says which ones failed", async () => {
+    const { requests, click, user, select } = await open(
+      ["One", "Two", "Three"].map(makeTask),
+      { stuck: ["Two"] }
+    );
+    await click("Select all 3");
+    await select("Three");
+    await click("Delete");
+    const dialog = within(screen.getByRole("alertdialog"));
+    dialog.getByRole("heading", { name: "Delete 2 tasks" });
+    expect(requests).toEqual([]);
+    await user.click(dialog.getByRole("button", { name: "Delete" }));
+
+    await screen.findByText("1 task deleted");
+    await screen.findByText("1 task couldn't be deleted");
+    expect(requests.map(ids)).toEqual([["One", "Two"]]);
+    await screen.findByRole("checkbox", { name: "Mark Two as done" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("moves them to another day at their own time, but not events", async () => {
+    const { requests, click, user } = await open([
+      { ...makeTask("Late"), date: "2098-12-30T09:15:00" },
+      { ...makeTask("Early"), date: "2099-01-01T07:00:00" },
+      { ...makeTask("Event"), googleEvent: { link: "https://a.com" } },
+    ]);
+    await click("Select all 3");
+    await click("Move");
+    const dialog = within(screen.getByRole("dialog"));
+    dialog.getByText(/1 task from Google Calendar can only be moved there/);
+    expect(
+      dialog.getByRole<HTMLButtonElement>("button", { name: "Move" }).disabled
+    ).toBe(true);
+    await user.click(dialog.getByRole("button", { name: /^Saturday 3 January/ }));
+    await user.click(dialog.getByRole("button", { name: "Move" }));
+
+    await screen.findByText("2 tasks moved");
+    expect(requests[0].tasks).toEqual([
+      { id: "Late", date: new Date("2099-01-03T09:15:00").toISOString() },
+      { id: "Early", date: new Date("2099-01-03T07:00:00").toISOString() },
+    ]);
+  });
+
+  it("covers every page of a search, and leaves open invites out", async () => {
+    const tasks = Array.from({ length: 120 }, (_, index) =>
+      makeTask(`Duck ${index}`)
+    );
+    const { requests, click } = await open(
+      [
+        ...tasks,
+        makeTask("Other"),
+        {
+          ...makeTask("Duck party"),
+          googleEvent: { link: "https://a.com", organizer: "Sam", reply: "needsAction" },
+        },
+      ],
+      { path: "/?q=duck" }
+    );
+    await click("Select all 120");
+    await click("Done");
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    // The server takes 100 at a time.
+    await screen.findByText("120 tasks marked as done");
+    expect(requests.map((request) => request.tasks.length)).toEqual([100, 20]);
+    expect(requests.flatMap(ids)).not.toContain("Other");
+    expect(requests.flatMap(ids)).not.toContain("Duck party");
   });
 });

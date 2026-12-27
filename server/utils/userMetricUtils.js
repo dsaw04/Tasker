@@ -31,6 +31,17 @@ export const incrementUserStreak = async (userId) => {
   await redisClient.del(`streak:${userId}`);
 };
 
+/**
+ * Takes one point off the user's streak, which never goes below 0.
+ */
+export const decrementUserStreak = async (userId) => {
+  await UserMetrics.updateOne(
+    { user: userId, streak: { $gt: 0 } },
+    { $inc: { streak: -1 } }
+  );
+  await redisClient.del(`streak:${userId}`);
+};
+
 /*
  * Creates user metrics
  */

@@ -56,6 +56,7 @@ const pastTaskSchema = new mongoose.Schema({
     type: Date,
     required: true,
   },
+  // Whether it earned a point that is still part of the current streak.
   isCountedInStreak: {
     type: Boolean,
     default: false,

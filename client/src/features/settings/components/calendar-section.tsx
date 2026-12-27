@@ -16,7 +16,6 @@ import {
 import { tasksQuery } from "@/features/tasks/api";
 import { useNow } from "@/features/tasks/use-now";
 import { cn } from "@/lib/utils";
-import { useAccount } from "../api";
 import { CalendarChoices } from "./calendar-choices";
 import { SettingsButton } from "./settings-button";
 import { SettingsDialog } from "./settings-dialog";
@@ -104,7 +103,6 @@ const getSyncLabel = (
 };
 
 export function CalendarSection() {
-  const { role } = useAccount();
   const { data: connection, isError, refetch } = useQuery(connectionQuery);
   const result = useConnectResult();
   const now = useNow(30_000);
@@ -230,17 +228,6 @@ export function CalendarSection() {
             </Connection>
             <div className="*:border-t-0">{disconnectRow}</div>
           </>
-        ),
-      };
-    }
-    if (role === "guest") {
-      return {
-        key: "guest",
-        content: (
-          <Connection
-            label="Not available for guests"
-            description="Create an account to connect Google Calendar."
-          />
         ),
       };
     }

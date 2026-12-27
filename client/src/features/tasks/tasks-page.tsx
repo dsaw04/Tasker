@@ -1,10 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { isToday } from "date-fns";
-import { ClipboardList, FileSearch } from "lucide-react";
+import { ClipboardList, FileSearch, ListChecks } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { AppShell } from "@/components/app-shell";
+import { IconButton } from "@/components/icon-button";
 import { SettingsLink } from "@/components/settings-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,17 +29,20 @@ import { CreateTaskButton, CreateTaskDialog } from "./components/create-task-dia
 import { LogoutButton } from "./components/logout-button";
 import { PageSizeMenu } from "./components/page-size-menu";
 import { SearchInput } from "./components/search-input";
+import { SelectionBar } from "./components/selection-bar";
 import { SortMenu } from "./components/sort-menu";
 import { TaskCompletion } from "./components/task-completion";
 import { TaskList } from "./components/task-list";
 import { TaskPagination } from "./components/task-pagination";
 import { TaskSidebar } from "./components/task-sidebar";
 import { WeekStrip } from "./components/week-strip";
-import { getTaskView } from "./task-view";
+import { getTaskView, isSelectable } from "./task-view";
 import { useNow } from "./use-now";
 import { usePageSize } from "./use-preferences";
 import { useTaskCompletions } from "./use-task-completions";
 import { useTaskFilters } from "./use-task-filters";
+import { useTaskSelection } from "./use-task-selection";
+import type { Task } from "./types";
 
 export default function TasksPage() {
   const { data: allTasks } = useSuspenseQuery(tasksQuery);
@@ -53,7 +57,7 @@ export default function TasksPage() {
     const hiddenIds = new Set(
       completions
         .filter(({ isHidden }) => isHidden)
-        .map(({ task }) => task._id),
+        .flatMap(({ tasks }) => tasks.map(({ _id }) => _id)),
     );
     return allTasks.filter((task) => !hiddenIds.has(task._id));
   }, [allTasks, completions]);
@@ -63,6 +67,11 @@ export default function TasksPage() {
   const period = getPeriod(calendarView, shownDay);
   const periodStart = period.start.getTime();
   const view = getTaskView(tasks, filters, period, now, pageSize);
+  const isDone = ({ _id }: Task) =>
+    completions.some(({ tasks }) => tasks.some((task) => task._id === _id));
+  const selection = useTaskSelection(
+    view.allTasks.filter((task) => isSelectable(task) && !isDone(task))
+  );
   const taskDays = useMemo(
     () => new Set(tasks.map((task) => toDayKey(task.date))),
     [tasks],
@@ -162,7 +171,29 @@ export default function TasksPage() {
               <SortMenu
                 value={filters.sort}
                 onChange={(sort) => setFilters({ sort })}
+                select={
+                  isPhone && !selection.isActive && selection.maxCount > 0
+                    ? {
+                        triggerRef: selection.triggerRef,
+                        onSelect: selection.start,
+                      }
+                    : undefined
+                }
               />
+              {!isPhone && (
+                <IconButton
+                  ref={selection.triggerRef}
+                  variant="ghost"
+                  size="icon-xl"
+                  label="Select tasks"
+                  aria-pressed={selection.isActive}
+                  className="aria-pressed:bg-muted"
+                  disabled={!selection.isActive && selection.maxCount === 0}
+                  onClick={selection.isActive ? selection.stop : selection.start}
+                >
+                  <ListChecks className="size-5.5" strokeWidth={1.75} />
+                </IconButton>
+              )}
             </div>
             <div className="flex min-w-0 flex-1 justify-end gap-3">
               <SearchInput
@@ -189,17 +220,18 @@ export default function TasksPage() {
                 <TaskList
                   tasks={view.tasks}
                   now={now}
-                  isDone={({ _id }) =>
-                    completions.some(({ task }) => task._id === _id)
-                  }
-                  onDone={start}
+                  isDone={isDone}
+                  onDone={(task) => start([task])}
+                  selection={selection.isActive ? selection : undefined}
                 />
                 {isPhone && view.tasks.length > 0 && (
                   <motion.div
                     layout="position"
-                    className="flex justify-center py-3"
+                    className="flex flex-wrap items-center justify-center gap-x-3 py-3"
                   >
                     {pageSizeMenu}
+                    {/* Its usual place is taken by what to do with them. */}
+                    {selection.isActive && pagination}
                   </motion.div>
                 )}
                 {view.tasks.length === 0 && (
@@ -270,11 +302,26 @@ export default function TasksPage() {
                 )}
               </div>
             </motion.div>
+            {selection.isActive && (
+              <SelectionBar
+                tasks={selection.tasks}
+                maxCount={selection.maxCount}
+                onSelectAll={selection.selectAll}
+                onClear={selection.clear}
+                onComplete={() => {
+                  start(selection.tasks);
+                  selection.stop();
+                }}
+                onEnd={selection.stop}
+              />
+            )}
             {isPhone ? (
-              <div className="-mx-5 flex flex-none items-center gap-3 border-t px-5 pt-3 pb-5">
-                {pagination}
-                <CreateTaskButton />
-              </div>
+              !selection.isActive && (
+                <div className="-mx-5 flex flex-none items-center gap-3 border-t px-5 pt-3 pb-5">
+                  {pagination}
+                  <CreateTaskButton />
+                </div>
+              )
             ) : (
               view.tasks.length > 0 && (
                 <div className="-ml-3 flex flex-none items-center justify-between py-6">
@@ -286,10 +333,11 @@ export default function TasksPage() {
           </div>
         </main>
 
-        {completions.map(({ task }) => (
+        {completions.map(({ id, tasks }) => (
           <TaskCompletion
-            key={task._id}
-            task={task}
+            key={id}
+            id={id}
+            tasks={tasks}
             isUrgent={isLeaving}
             onHide={hide}
             onSettled={remove}

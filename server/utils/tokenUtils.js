@@ -19,14 +19,3 @@ export const generateRefreshToken = (userId) => {
     expiresIn: "7d",
   });
 };
-
-/**
- * Generates a shorter-lived refresh token for guest users.
- * @param {string} userId - The ID of the guest user.
- * @returns {string} - A JWT refresh token valid for 30 minutes.
- */
-export const generateGuestRefreshToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_REFRESH_TOKEN, {
-    expiresIn: "30m",
-  });
-};

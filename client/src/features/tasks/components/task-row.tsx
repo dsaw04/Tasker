@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { useDeleteTask, useReplyToInvite } from "../api";
 import { getDueDay } from "../calendar-days";
+import { isSelectable } from "../task-view";
 import {
   TASK_STATUS_LABELS,
   type InviteReply,
@@ -66,9 +67,18 @@ interface TaskRowProps {
   /** The task has been ticked and is about to leave the list. */
   isDone: boolean;
   onDone: (task: Task) => void;
+  /** While choosing several tasks. Takes the place of everything else to do. */
+  selection?: { isSelected: boolean; onToggle: () => void };
 }
 
-export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
+export function TaskRow({
+  task,
+  now,
+  hasDay,
+  isDone,
+  onDone,
+  selection,
+}: TaskRowProps) {
   const { description, notes, googleEvent } = task;
   const deleteTask = useDeleteTask(task._id);
   const replyToInvite = useReplyToInvite(task._id);
@@ -83,8 +93,9 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
   const reply = task.isOverdue ? null : googleEvent?.reply;
   const [isChangingReply, setIsChangingReply] = useState(false);
   const isAsking =
-    reply === "needsAction" || (reply === "tentative" && isChangingReply);
-  const isTickable = !isAsking && reply !== "declined";
+    !selection &&
+    (reply === "needsAction" || (reply === "tentative" && isChangingReply));
+  const isTickable = !selection && !isAsking && reply !== "declined";
   const action = reply && reply !== "needsAction" && REPLY_ACTIONS[reply];
 
   const sendReply = (newReply: InviteReply) => {
@@ -133,7 +144,20 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
         </div>
 
         <div className="flex min-w-0 flex-1 items-start md:items-center md:gap-3">
-          {isTickable ? (
+          {selection && isSelectable(task) ? (
+            <motion.label
+              whileTap={{ scale: 0.85 }}
+              className="-ml-2.75 flex size-11 flex-none cursor-pointer items-center justify-center md:ml-0"
+            >
+              <Checkbox
+                checked={selection.isSelected}
+                disabled={isDone}
+                onCheckedChange={selection.onToggle}
+                aria-label={`Select ${description}`}
+                className="size-5.5 rounded-md border-[1.75px] bg-background hover:border-primary"
+              />
+            </motion.label>
+          ) : isTickable ? (
             <motion.label
               whileTap={{ scale: 0.85 }}
               className="-ml-2.75 flex size-11 flex-none cursor-pointer items-center justify-center md:ml-0"
@@ -229,7 +253,7 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
               isAsking && "max-md:hidden"
             )}
           >
-            {action && !isAsking && (
+            {!selection && action && !isAsking && (
               <Button
                 variant="ghost"
                 size="xl"
@@ -245,7 +269,7 @@ export function TaskRow({ task, now, hasDay, isDone, onDone }: TaskRowProps) {
                 {action.label}
               </Button>
             )}
-            {!reply && (
+            {!selection && !reply && (
               <>
                 {googleEvent ? (
                   <IconButton

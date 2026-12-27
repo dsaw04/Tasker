@@ -5,8 +5,6 @@ import { useRegister } from "../api";
 import { SubmitButton } from "../components/auth-button";
 import { AuthHeading } from "../components/auth-heading";
 import { AuthPrompt } from "../components/auth-link";
-import { GuestLogin } from "../components/guest-login";
-import { OrDivider } from "../components/or-divider";
 import { TextField } from "../components/text-field";
 import { registerSchema } from "../schemas";
 
@@ -52,8 +50,6 @@ export default function RegisterPage() {
       <SubmitButton disabled={registerUser.isPending}>
         {registerUser.isPending ? "Registering..." : "Register"}
       </SubmitButton>
-      <OrDivider />
-      <GuestLogin />
       <AuthPrompt text="Already have an account?" to="/login">
         Log in
       </AuthPrompt>

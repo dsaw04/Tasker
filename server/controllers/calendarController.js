@@ -44,11 +44,9 @@ export const getConnection = async (req, res) => {
 //Start connecting. The client then sends the user to the page at `url`.
 export const startConnecting = async (req, res) => {
   try {
-    const user = await User.findById(req.user, "role");
-    if (!user || user.role === "guest") {
-      return res
-        .status(403)
-        .json({ error: "Create an account to connect Google Calendar." });
+    // An access token can outlive its account for a while.
+    if (!(await User.exists({ _id: req.user }))) {
+      return res.status(401).json({ error: "Account not found" });
     }
 
     // The cookie ties it to this browser. Without that, someone could send

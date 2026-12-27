@@ -73,7 +73,7 @@ export function TaskForm({
     return { task, day: toDayKey(date), time: toTimeInputValue(date) };
   });
   const initialDate = joinDateTime(initial.day, initial.time);
-  const { control, register, handleSubmit, formState } = useForm({
+  const { control, register, handleSubmit, setValue, formState } = useForm({
     resolver: zodResolver(createTaskFormSchema(task && initialDate)),
     defaultValues: {
       description: initial.task?.description ?? "",
@@ -86,13 +86,22 @@ export function TaskForm({
   const { errors } = formState;
 
   const submit = handleSubmit(({ day, time, ...values }) => {
-    const date = joinDateTime(day, time);
-    // The inputs drop seconds, so an untouched date keeps its original value.
-    const isDateUnchanged = initial.task && date === initialDate;
-    onSubmit({
-      ...values,
-      date: isDateUnchanged ? initial.task!.date : new Date(date).toISOString(),
-    });
+    const pickedDate = joinDateTime(day, time);
+    if (initial.task && pickedDate === initialDate) {
+      // The inputs drop seconds, so an untouched date keeps its original value.
+      onSubmit({ ...values, date: initial.task.date });
+      return;
+    }
+
+    const now = new Date();
+    let date = new Date(pickedDate);
+    if (date < now) {
+      // It was allowed, so it means "now", which is when it is saved.
+      date = now;
+      setValue("day", toDayKey(now));
+      setValue("time", toTimeInputValue(now));
+    }
+    onSubmit({ ...values, date: date.toISOString() });
   });
 
   return (

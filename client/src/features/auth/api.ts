@@ -32,18 +32,6 @@ export const useLogin = () => {
   });
 };
 
-export const useGuestLogin = () => {
-  const enterApp = useEnterApp();
-
-  return useMutation({
-    mutationFn: () => apiClient.post("/users/guest", {}),
-    onSuccess: async () => {
-      await enterApp();
-      toast.success("Logged in as a guest!");
-    },
-  });
-};
-
 export const useLogout = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();

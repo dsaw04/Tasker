@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useMarkTaskDone } from "../api";
+import { useMarkTasksDone } from "../api";
+import { countTasks } from "../task-view";
 import type { Task } from "../types";
 
 /** Long enough to see the task being struck through. */
@@ -19,26 +20,32 @@ const getUndoDelay = ({ date }: Task) => {
   return Math.min(UNDO_DELAY_MS, Math.max(0, timeLeft - DUE_MARGIN_MS));
 };
 
+const getLabel = (tasks: Task[]) =>
+  tasks.length === 1 ? `“${tasks[0].description}”` : countTasks(tasks.length);
+
 interface TaskCompletionProps {
-  task: Task;
+  id: number;
+  /** They are undone together. Has to stay the same array. */
+  tasks: Task[];
   /** Skips the rest of the undo time. */
   isUrgent: boolean;
-  /** Called when the task should leave the list. */
-  onHide: (taskId: string) => void;
-  /** Called once the task has been undone, or marked as done on the server. */
-  onSettled: (taskId: string) => void;
+  /** Called when the tasks should leave the list. */
+  onHide: (id: number) => void;
+  /** Called once the tasks were undone, or marked as done on the server. */
+  onSettled: (id: number) => void;
 }
 
-/** Offers to undo a ticked task, then marks it as done. Renders only a toast. */
+/** Offers to undo ticked tasks, then marks them as done. Renders only a toast. */
 export function TaskCompletion({
-  task,
+  id,
+  tasks,
   isUrgent,
   onHide,
   onSettled,
 }: TaskCompletionProps) {
-  const { _id: taskId, description } = task;
-  const [undoDelay] = useState(() => getUndoDelay(task));
-  const { mutate } = useMarkTaskDone(taskId);
+  // The task that is due first decides for all of them.
+  const [undoDelay] = useState(() => Math.min(...tasks.map(getUndoDelay)));
+  const { mutate } = useMarkTasksDone(tasks);
   const isCommitted = useRef(false);
   const isUndone = useRef(false);
   const isMounted = useRef(false);
@@ -49,8 +56,8 @@ export function TaskCompletion({
     const commit = () => {
       if (isCommitted.current) return;
       isCommitted.current = true;
-      onHide(taskId);
-      mutate(undefined, { onSettled: () => onSettled(taskId) });
+      onHide(id);
+      mutate(undefined, { onSettled: () => onSettled(id) });
     };
 
     if (isUrgent || undoDelay === 0) {
@@ -58,7 +65,7 @@ export function TaskCompletion({
       return;
     }
 
-    toast(`Completing “${description}”`, {
+    toast(`Completing ${getLabel(tasks)}`, {
       id: toastId,
       // Closed below, together with the timer that decides when it's too late.
       duration: Infinity,
@@ -67,7 +74,7 @@ export function TaskCompletion({
         onClick: () => {
           if (isCommitted.current) return;
           isUndone.current = true;
-          onSettled(taskId);
+          onSettled(id);
         },
       },
     });
@@ -82,7 +89,7 @@ export function TaskCompletion({
     };
     document.addEventListener("visibilitychange", commitWhenHidden);
     window.addEventListener("pagehide", commitAndClose);
-    const hideTimer = setTimeout(() => onHide(taskId), HIDE_DELAY_MS);
+    const hideTimer = setTimeout(() => onHide(id), HIDE_DELAY_MS);
     const commitTimer = setTimeout(commitAndClose, undoDelay);
 
     return () => {
@@ -93,9 +100,9 @@ export function TaskCompletion({
       toast.dismiss(toastId);
     };
   }, [
-    taskId,
+    id,
+    tasks,
     toastId,
-    description,
     undoDelay,
     isUrgent,
     mutate,

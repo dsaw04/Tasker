@@ -7,11 +7,9 @@ import {
   sendVerificationEmail,
   sendResetPasswordEmail,
 } from "../sendgrid/sendgrid.config.js";
-import crypto from "crypto";
 import {
   generateAccessToken,
   generateRefreshToken,
-  generateGuestRefreshToken,
 } from "../utils/tokenUtils.js";
 import { createUserMetrics } from "../utils/userMetricUtils.js";
 import { clearAuthCookies, setAuthCookies } from "../utils/authCookies.js";
@@ -166,11 +164,6 @@ export const refreshToken = async (req, res) => {
     const newAccessToken = generateAccessToken(user._id);
     const newRefreshToken = generateRefreshToken(user._id);
     user.refreshToken = newRefreshToken;
-    if (user.role === "guest") {
-      const newExpirationDate = new Date();
-      newExpirationDate.setMinutes(newExpirationDate.getMinutes() + 30);
-      user.refreshTokenExpiresAt = newExpirationDate;
-    }
     await user.save();
 
     setAuthCookies(res, newAccessToken, newRefreshToken);
@@ -196,35 +189,6 @@ export const logoutUser = async (req, res) => {
     res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     console.error("Error during logout:", error);
-    res.status(500).json({ error: "Internal server error" });
-  }
-};
-//Create a guest user account.
-export const createGuest = async (req, res) => {
-  try {
-    const randomSequence = crypto.randomBytes(4).toString("hex");
-    const guestUsername = `Guest_${randomSequence}`;
-    const uniqueGuestEmail = `guest_${Date.now()}@example.com`;
-
-    const guestUser = new User({
-      username: guestUsername,
-      email: uniqueGuestEmail,
-      role: "guest",
-      guestTaskLimit: 5,
-      guestEditLimit: 10,
-    });
-    await guestUser.save();
-    await createUserMetrics(guestUser._id, "guest");
-    const token = generateAccessToken(guestUser._id);
-    const refreshToken = generateGuestRefreshToken(guestUser._id);
-    guestUser.refreshToken = refreshToken;
-
-    await guestUser.save();
-
-    setAuthCookies(res, token, refreshToken);
-
-    res.status(201).json({ message: "Guest user created successfully" });
-  } catch (error) {
     res.status(500).json({ error: "Internal server error" });
   }
 };

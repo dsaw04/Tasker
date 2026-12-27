@@ -4,14 +4,13 @@ import { getDailyEmailWindow } from "./dailyEmailWindow.js";
 
 /**
  * Fetches the users whose daily email should go out now, with their tasks for
- * the 24 hours after it. Guests never get one.
+ * the 24 hours after it.
  * @returns {Array} - Users can have no tasks, in which case there is no email.
  */
 export const getDueDailyEmails = async (now = new Date()) => {
   // Lean, as defaults such as createdAt would hide that a value is missing.
   const users = await User.find(
     {
-      role: { $ne: "guest" },
       email: { $type: "string" },
       "settings.dailyEmail.isEnabled": { $ne: false },
     },
