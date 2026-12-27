@@ -4,15 +4,17 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { cn } from "@/lib/utils";
 
 interface SearchInputProps {
   value: string;
   onChange: (value: string) => void;
+  className?: string;
 }
 
-export function SearchInput({ value, onChange }: SearchInputProps) {
+export function SearchInput({ value, onChange, className }: SearchInputProps) {
   return (
-    <InputGroup className="h-11 rounded-[10px] max-w-55 xl:max-w-66">
+    <InputGroup className={cn("h-11 rounded-[10px]", className)}>
       <InputGroupInput
         type="search"
         aria-label="Search tasks"

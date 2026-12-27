@@ -3,6 +3,7 @@ import {
   CALENDAR_VIEWS,
   DEFAULT_SORT,
   SORT_OPTIONS,
+  TASK_KINDS,
   type CalendarView,
   type SortOption,
   type TaskFilters,
@@ -26,9 +27,11 @@ export const parseTaskFilters = (
   const view = params.get("view") as CalendarView;
   const sort = params.get("sort") as SortOption;
   const page = Number(params.get("page"));
+  const kinds = params.get("only")?.split(",") ?? [];
 
   return {
     search: params.get("q") ?? "",
+    kinds: TASK_KINDS.filter((kind) => kinds.includes(kind)),
     date,
     view: CALENDAR_VIEWS.includes(view) ? view : defaults.view,
     // The selected day is always in view.
@@ -39,11 +42,12 @@ export const parseTaskFilters = (
 };
 
 const toSearchParams = (
-  { search, date, view, shownDay, sort, page }: TaskFilters,
+  { search, kinds, date, view, shownDay, sort, page }: TaskFilters,
   defaults: typeof DEFAULTS
 ) => {
   const params = new URLSearchParams();
   if (search) params.set("q", search);
+  if (kinds.length > 0) params.set("only", kinds.join(","));
   if (date) params.set("date", date);
   if (view !== defaults.view) params.set("view", view);
   if (shownDay) params.set("shown", shownDay);

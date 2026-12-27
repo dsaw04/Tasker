@@ -1,39 +1,40 @@
-import { ChevronDown, ListChecks } from "lucide-react";
-import type { Ref } from "react";
-import { Button } from "@/components/ui/button";
+import { ArrowUpDown, ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SORT_OPTIONS, type SortOption } from "../task-view";
+import { FilterBarButton } from "./filter-bar-button";
 
 interface SortMenuProps {
   value: SortOption;
   onChange: (value: SortOption) => void;
-  /** For phones, which have no room for a button of its own. */
-  select?: { triggerRef: Ref<HTMLButtonElement>; onSelect: () => void };
+  isPhone: boolean;
 }
 
-export function SortMenu({ value, onChange, select }: SortMenuProps) {
+export function SortMenu({ value, onChange, isPhone }: SortMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          ref={select?.triggerRef}
-          variant="ghost"
-          size="icon-xl"
-          aria-label={select ? "Sort or select tasks" : "Sort tasks"}
-          className="[&>svg]:transition-transform data-[state=open]:[&>svg]:rotate-180"
-        >
-          <ChevronDown className="size-5.5" strokeWidth={1.75} />
-        </Button>
+        <FilterBarButton icon={ArrowUpDown} aria-label={`Sort: ${value}`}>
+          {isPhone ? (
+            "Sort"
+          ) : (
+            <>
+              <span className="capitalize">{value}</span>
+              <ChevronDown className="size-4 text-muted-foreground" />
+            </>
+          )}
+        </FilterBarButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-48 rounded-xl p-1.5">
+      <DropdownMenuContent
+        align={isPhone ? "start" : "end"}
+        sideOffset={isPhone ? 6 : 10}
+        className="w-52 rounded-xl p-1.5"
+      >
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(option) => onChange(option as SortOption)}
@@ -42,24 +43,12 @@ export function SortMenu({ value, onChange, select }: SortMenuProps) {
             <DropdownMenuRadioItem
               key={option}
               value={option}
-              className="h-10 rounded-lg px-3 text-[15px] capitalize"
+              className="h-11 rounded-lg px-3 text-[15px] capitalize"
             >
               {option}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {select && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="h-10 gap-2.5 rounded-lg px-3 text-[15px]"
-              onSelect={select.onSelect}
-            >
-              <ListChecks className="size-4.5" strokeWidth={1.75} />
-              Select tasks
-            </DropdownMenuItem>
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

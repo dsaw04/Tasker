@@ -2,7 +2,6 @@ import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 import { useId, useRef, useState } from "react";
 import { IconButton } from "@/components/icon-button";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -13,38 +12,34 @@ import {
   TASK_STATUS_LABELS,
   type InviteReply,
   type Task,
-  type TaskStatus,
 } from "../types";
 import { ConfirmDialog } from "./confirm-dialog";
+import { TaskBadge } from "./task-badge";
 import { TaskNotes } from "./task-notes";
 import { TaskTime } from "./task-time";
 import { TaskTitle } from "./task-title";
 import { UpdateTaskDialog } from "./update-task-dialog";
 
-const STATUS_BADGE_CLASSES: Record<TaskStatus, string> = {
-  "to-do": "bg-to-do text-to-do-foreground",
-  "check-in": "bg-check-in text-check-in-foreground",
-};
-
 /** Google events only have a type if something is up with them. */
 const getBadge = ({ isOverdue, status, googleEvent }: Task) => {
   if (isOverdue) {
-    return { label: "Overdue", className: "bg-overdue text-overdue-foreground" };
+    return { label: "Overdue", tone: "overdue" } as const;
   }
   if (!googleEvent) {
-    return {
-      label: TASK_STATUS_LABELS[status],
-      className: STATUS_BADGE_CLASSES[status],
-    };
+    return { label: TASK_STATUS_LABELS[status], tone: status };
   }
   if (googleEvent.reply === "tentative") {
-    return { label: "Maybe", className: "bg-muted text-foreground" };
+    return { label: "Maybe", tone: "neutral" } as const;
   }
   if (googleEvent.reply === "declined") {
-    return { label: "Declined", className: "bg-muted text-muted-foreground" };
+    return { label: "Declined", tone: "muted" } as const;
   }
   return null;
 };
+
+/** Half its size as a radius makes a circle, which can turn into a box. */
+const CHECKBOX_CLASS =
+  "size-5.5 border-[1.75px] bg-background transition-[color,background-color,border-color,border-radius] duration-140 hover:border-primary motion-reduce:transition-none";
 
 const REPLY_OPTIONS = [
   { reply: "accepted", label: "Accept" },
@@ -154,7 +149,7 @@ export function TaskRow({
                 disabled={isDone}
                 onCheckedChange={selection.onToggle}
                 aria-label={`Select ${description}`}
-                className="size-5.5 rounded-md border-[1.75px] bg-background hover:border-primary"
+                className={cn(CHECKBOX_CLASS, "rounded-md")}
               />
             </motion.label>
           ) : isTickable ? (
@@ -167,7 +162,7 @@ export function TaskRow({
                 disabled={isDone}
                 onCheckedChange={() => onDone(task)}
                 aria-label={`Mark ${description} as done`}
-                className="size-5.5 rounded-full border-[1.75px] bg-background hover:border-primary disabled:opacity-100"
+                className={cn(CHECKBOX_CLASS, "rounded-[11px] disabled:opacity-100")}
               >
                 <span className="size-1.75 animate-in rounded-full bg-primary-foreground duration-200 zoom-in-0" />
               </Checkbox>
@@ -209,16 +204,7 @@ export function TaskRow({
               )}
             </div>
             <div className="flex items-center gap-2.5 md:contents">
-              {badge && (
-                <Badge
-                  className={cn(
-                    "h-6 rounded-md border-0 px-2 text-[13px]/4.5",
-                    badge.className
-                  )}
-                >
-                  {badge.label}
-                </Badge>
-              )}
+              {badge && <TaskBadge tone={badge.tone}>{badge.label}</TaskBadge>}
               <TaskTime task={task} />
             </div>
             {isAsking && (

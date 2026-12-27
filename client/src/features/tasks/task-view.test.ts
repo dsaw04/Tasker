@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { getPeriod } from "./calendar-days";
-import { getTaskView, type PageSize, type TaskFilters } from "./task-view";
+import {
+  getTaskView,
+  type PageSize,
+  type TaskFilters,
+  type TaskKind,
+} from "./task-view";
 import type { Task } from "./types";
 import { parseTaskFilters } from "./use-task-filters";
 
@@ -31,7 +36,7 @@ const tasks = [
 const view = (changes: Partial<TaskFilters> = {}) =>
   getTaskView(
     tasks,
-    { search: "", date: null, sort: "chronological", page: 1, ...changes },
+    { search: "", kinds: [], date: null, sort: "chronological", page: 1, ...changes },
     MAY,
     NOW
   );
@@ -59,10 +64,11 @@ describe("getTaskView", () => {
     ];
     const filters = {
       search: "tiles",
+      kinds: [],
       date: null,
       sort: "alphabetical",
       page: 1,
-    } as const;
+    } satisfies Partial<TaskFilters>;
     expect(
       getTaskView(changed, filters, MAY, NOW).tasks.map((task) => task.description)
     ).toEqual(["Kitchen", "Tiles lunch"]);
@@ -79,6 +85,29 @@ describe("getTaskView", () => {
     ]);
   });
 
+  it("filters by any of the chosen kinds", () => {
+    const mixed: Task[] = [
+      task("Late check-in", new Date(NOW - 1000), "check-in"),
+      task("Late to-do", new Date(NOW - 1000)),
+      task("Check-in", new Date(NOW + 1000), "check-in"),
+      // Its status means nothing, so it is no to-do.
+      { ...task("Event", new Date(NOW + 1000)), googleEvent: { link: "" } },
+    ];
+    const getNames = (...kinds: TaskKind[]) =>
+      getTaskView(
+        mixed,
+        { search: "", kinds, date: null, sort: "chronological", page: 1 },
+        MAY,
+        NOW
+      ).tasks.map(({ description }) => description);
+
+    expect(getNames()).toHaveLength(4);
+    expect(getNames("to-do")).toEqual(["Late to-do"]);
+    expect(getNames("check-in")).toEqual(["Late check-in", "Check-in"]);
+    expect(getNames("overdue")).toEqual(["Late check-in", "Late to-do"]);
+    expect(getNames("to-do", "google")).toEqual(["Late to-do", "Event"]);
+  });
+
   it("only has the tasks of the month or week, up to its last minute", () => {
     const edges = [
       task("Sunday before", new Date(2025, 4, 4, 23, 59)),
@@ -90,7 +119,7 @@ describe("getTaskView", () => {
     const getNames = (view: "month" | "week") =>
       getTaskView(
         edges,
-        { search: "", date: null, sort: "chronological", page: 1 },
+        { search: "", kinds: [], date: null, sort: "chronological", page: 1 },
         getPeriod(view, new Date(NOW)),
         NOW
       ).tasks.map(({ description }) => description);
@@ -126,7 +155,7 @@ describe("getTaskView", () => {
     const getPage = (count: number, page: number, pageSize?: PageSize) =>
       getTaskView(
         many.slice(0, count),
-        { search: "", date: null, sort: "chronological", page },
+        { search: "", kinds: [], date: null, sort: "chronological", page },
         MAY,
         NOW,
         pageSize
@@ -156,9 +185,10 @@ describe("getTaskView", () => {
 
 describe("parseTaskFilters", () => {
   it("ignores values it doesn't recognise", () => {
-    const params = new URLSearchParams("date=tomorrow&view=year&shown=x&sort=random&page=-2");
+    const params = new URLSearchParams("only=late,todo&date=tomorrow&view=year&shown=x&sort=random&page=-2");
     expect(parseTaskFilters(params)).toEqual({
       search: "",
+      kinds: [],
       date: null,
       view: "month",
       shownDay: null,
