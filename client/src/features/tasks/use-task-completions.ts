@@ -1,12 +1,16 @@
 import { useCallback, useRef, useState } from "react";
 import type { Task } from "./types";
 
-interface Completion {
+export interface Completion {
   id: number;
   /** One that was ticked, or several that were completed together. */
   tasks: Task[];
   /** Ticked tasks stay on screen for a moment before they leave the list. */
   isHidden: boolean;
+  /** The server couldn't be told. */
+  hasFailed: boolean;
+  /** Goes up each time that the server is told again. */
+  attempt: number;
 }
 
 /**
@@ -22,18 +26,31 @@ export const useTaskCompletions = () => {
   const start = useCallback((tasks: Task[]) => {
     lastId.current += 1;
     const id = lastId.current;
-    setCompletions((current) => [...current, { id, tasks, isHidden: false }]);
+    setCompletions((current) => [
+      ...current,
+      { id, tasks, isHidden: false, hasFailed: false, attempt: 1 },
+    ]);
   }, []);
 
-  const hide = useCallback((id: number) => {
-    setCompletions((current) =>
-      current.map((completion) =>
-        completion.id === id
-          ? { ...completion, isHidden: true }
-          : completion
-      )
-    );
-  }, []);
+  const update = useCallback(
+    (id: number, changes: Partial<Completion>) =>
+      setCompletions((current) =>
+        current.map((completion) =>
+          completion.id === id ? { ...completion, ...changes } : completion
+        )
+      ),
+    []
+  );
+
+  const hide = useCallback(
+    (id: number) => update(id, { isHidden: true }),
+    [update]
+  );
+
+  const fail = useCallback(
+    (id: number) => update(id, { hasFailed: true }),
+    [update]
+  );
 
   const remove = useCallback((id: number) => {
     setCompletions((current) =>
@@ -41,5 +58,23 @@ export const useTaskCompletions = () => {
     );
   }, []);
 
-  return { completions, start, hide, remove };
+  const retryFailed = useCallback(() => {
+    setCompletions((current) =>
+      current.map((completion) =>
+        completion.hasFailed
+          ? { ...completion, hasFailed: false, attempt: completion.attempt + 1 }
+          : completion
+      )
+    );
+  }, []);
+
+  const removeFailed = useCallback(() => {
+    setCompletions((current) =>
+      current.some(({ hasFailed }) => hasFailed)
+        ? current.filter(({ hasFailed }) => !hasFailed)
+        : current
+    );
+  }, []);
+
+  return { completions, start, hide, remove, fail, retryFailed, removeFailed };
 };

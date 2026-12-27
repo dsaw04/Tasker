@@ -36,41 +36,50 @@ export const createRoutes = (queryClient: QueryClient): RouteObject[] => [
         ErrorBoundary: RouteError,
         children: [
           {
-            path: "/",
-            loader: sessionLoader(() =>
-              queryClient.ensureQueryData(tasksQuery)
-            ),
-            // Filters live in the URL and don't affect what is fetched.
-            shouldRevalidate: ({ currentUrl, nextUrl }) =>
-              currentUrl.pathname !== nextUrl.pathname,
-            lazy: page(() => import("@/features/tasks/tasks-page")),
-          },
-          {
-            loader: sessionLoader(() =>
-              Promise.all([
-                queryClient.ensureQueryData(tasksQuery),
-                queryClient.ensureQueryData(accountQuery),
-              ])
-            ),
-            lazy: page(() => import("@/features/settings/settings-layout")),
+            lazy: page(() => import("./signed-in-layout")),
             children: [
               {
-                path: "/settings",
-                // Never fails: the other settings work without it.
-                loader: async () => {
-                  await queryClient.prefetchQuery(connectionQuery);
-                  return null;
-                },
-                // Loaded once, as the query itself keeps it up to date.
-                shouldRevalidate: () => false,
-                lazy: page(() => import("@/features/settings/settings-page")),
+                path: "/",
+                loader: sessionLoader(() =>
+                  queryClient.ensureQueryData(tasksQuery)
+                ),
+                // Filters live in the URL and don't affect what is fetched.
+                shouldRevalidate: ({ currentUrl, nextUrl }) =>
+                  currentUrl.pathname !== nextUrl.pathname,
+                lazy: page(() => import("@/features/tasks/tasks-page")),
               },
               {
-                path: "/settings/past-tasks",
                 loader: sessionLoader(() =>
-                  queryClient.ensureQueryData(pastTasksQuery)
+                  Promise.all([
+                    queryClient.ensureQueryData(tasksQuery),
+                    queryClient.ensureQueryData(accountQuery),
+                  ])
                 ),
-                lazy: page(() => import("@/features/settings/past-tasks-page")),
+                lazy: page(() => import("@/features/settings/settings-layout")),
+                children: [
+                  {
+                    path: "/settings",
+                    // Never fails: the other settings work without it.
+                    loader: async () => {
+                      await queryClient.prefetchQuery(connectionQuery);
+                      return null;
+                    },
+                    // Loaded once, as the query itself keeps it up to date.
+                    shouldRevalidate: () => false,
+                    lazy: page(
+                      () => import("@/features/settings/settings-page")
+                    ),
+                  },
+                  {
+                    path: "/settings/past-tasks",
+                    loader: sessionLoader(() =>
+                      queryClient.ensureQueryData(pastTasksQuery)
+                    ),
+                    lazy: page(
+                      () => import("@/features/settings/past-tasks-page")
+                    ),
+                  },
+                ],
               },
             ],
           },

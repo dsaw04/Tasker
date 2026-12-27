@@ -27,7 +27,7 @@ export function SidebarCalendar({
   const isMonth = view === "month";
 
   return (
-    <section aria-label="Filter by day" className="mt-9 mb-6 flex flex-col gap-4">
+    <section aria-label="Filter by day" className="flex flex-col gap-4">
       <SegmentedControl
         label="Calendar view"
         options={VIEWS}

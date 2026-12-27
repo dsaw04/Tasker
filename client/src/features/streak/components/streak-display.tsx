@@ -26,7 +26,7 @@ function Streak({ streak }: { streak: number }) {
 
   return (
     <div
-      className="relative flex items-center gap-1.5 text-[17px] font-semibold tabular-nums"
+      className="relative flex items-center gap-1.5 text-lg font-semibold tabular-nums"
       role="img"
       aria-label={`Streak: ${streak}`}
     >

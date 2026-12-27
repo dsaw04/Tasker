@@ -18,7 +18,7 @@ export function CreateTaskButton() {
     <DialogTrigger asChild>
       <Button
         size="xl"
-        className="group/add hover:bg-primary-hover active:scale-[0.98] max-md:h-13 max-md:flex-1"
+        className="group/add hover:bg-primary-hover active:scale-[0.98]"
       >
         <Plus
           strokeWidth={1.75}
@@ -30,15 +30,29 @@ export function CreateTaskButton() {
   );
 }
 
+/** The same without text, for the bottom bar of phones. */
+export function CreateTaskIconButton() {
+  return (
+    <DialogTrigger asChild>
+      <Button
+        aria-label="Add task"
+        className="size-13 rounded-[14px] hover:bg-primary-hover active:scale-[0.98]"
+      >
+        <Plus className="size-6" strokeWidth={1.75} />
+      </Button>
+    </DialogTrigger>
+  );
+}
+
 interface CreateTaskDialogProps {
   /** The day the list is filtered by, which new tasks then start out with. */
   selectedDay: string | null;
-  /** Has a `CreateTaskButton` somewhere. */
+  /** Has a button to open it somewhere. */
   children: ReactNode;
 }
 
 /**
- * Goes around the whole page, so that the dialog and what was typed in it stay
+ * Goes around all pages, so that the dialog and what was typed in it stay
  * when the button moves to another place, e.g. after turning a phone.
  */
 export function CreateTaskDialog({

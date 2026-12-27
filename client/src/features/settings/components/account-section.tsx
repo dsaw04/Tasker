@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { useLogout } from "@/features/auth/api";
+import { useCompletions } from "@/features/tasks/completions-context";
 import { useAccount, useDeleteAccount } from "../api";
 import { PasswordDialog } from "./password-dialog";
 import { SettingsButton } from "./settings-button";
@@ -97,7 +97,7 @@ function PasswordSetting() {
 }
 
 export function AccountSection() {
-  const logout = useLogout();
+  const { logout } = useCompletions();
 
   return (
     <SettingsSection id="account">
@@ -105,8 +105,8 @@ export function AccountSection() {
       <SettingRow label="Log out">
         <SettingsButton
           tone="outline"
-          disabled={logout.isPending}
-          onClick={() => logout.mutate()}
+          disabled={logout.status !== "idle"}
+          onClick={logout.start}
         >
           Log out
         </SettingsButton>

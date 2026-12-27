@@ -13,7 +13,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { format } from "date-fns";
 import { createMemoryRouter } from "react-router";
@@ -21,7 +21,6 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GoogleEvent, Task } from "@/features/tasks/types";
 import { ThemeProvider } from "@/features/theme/theme-provider";
-import { makeAccount } from "@/test/fake-account";
 import { fakeApi } from "@/test/fake-api";
 import { createQueryClient } from "./query-client";
 import { createRoutes } from "./routes";
@@ -89,8 +88,13 @@ const makeTask = (description: string): Task => ({
   isOverdue: false,
 });
 
-/** The settings pages can't open without it. */
-const getAccount = () => ({ status: 200, data: { user: makeAccount() } });
+const openAccountMenu = async (user: UserEvent) =>
+  user.click(await screen.findByRole("button", { name: /^Account/ }));
+
+const chooseInAccountMenu = async (user: UserEvent, name: string) => {
+  await openAccountMenu(user);
+  await user.click(screen.getByRole("menuitem", { name }));
+};
 
 const renderApp = (path = "/") => {
   const queryClient = createQueryClient(() => {
@@ -199,7 +203,7 @@ describe("routes", () => {
     const router = renderApp();
 
     await user.click(await screen.findByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Log out" }));
+    await chooseInAccountMenu(user, "Log out");
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/login")
@@ -289,14 +293,13 @@ describe("routes", () => {
 
   it("switches to the dark theme and remembers it", async () => {
     fakeApi({
-      "GET /users/me": getAccount,
       "GET /tasks": () => ({ status: 200, data: { data: [] } }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
     });
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByRole("link", { name: "Settings" }));
+    await chooseInAccountMenu(user, "Settings");
     await user.click(await screen.findByRole("radio", { name: "Dark" }));
 
     expect(document.documentElement.classList.contains("dark")).toBe(true);
@@ -393,7 +396,6 @@ describe("routes", () => {
   it("marks a ticked task as done when leaving for the settings", async () => {
     let tasks = [makeTask("Walk the duck")];
     const api = fakeApi({
-      "GET /users/me": getAccount,
       "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
       "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
       "PUT /tasks/Walk the duck/mark-done": () => {
@@ -409,7 +411,7 @@ describe("routes", () => {
         name: "Mark Walk the duck as done",
       })
     );
-    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await chooseInAccountMenu(user, "Settings");
 
     await screen.findByRole("heading", { name: "Settings" });
     await waitFor(() =>
@@ -443,7 +445,7 @@ describe("routes", () => {
     for (const checkbox of await screen.findAllByRole("checkbox")) {
       await user.click(checkbox);
     }
-    await user.click(screen.getByRole("button", { name: "Log out" }));
+    await chooseInAccountMenu(user, "Log out");
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
     expect(tasks).toEqual([]);
@@ -477,7 +479,6 @@ describe("routes", () => {
   it("doesn't show a finished task again after a visit to the settings", async () => {
     let tasks = [makeTask("Walk the duck"), makeTask("Feed the duck")];
     const api = fakeApi({
-      "GET /users/me": getAccount,
       "GET /tasks": async () => {
         const data = tasks;
         // Slow, so that a list from before would be on screen for a while.
@@ -495,11 +496,11 @@ describe("routes", () => {
 
     const name = "Mark Walk the duck as done";
     await user.click(await screen.findByRole("checkbox", { name }));
-    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await chooseInAccountMenu(user, "Settings");
     await waitFor(() =>
       expect(api.count("PUT /tasks/Walk the duck/mark-done")).toBe(1)
     );
-    await user.click(screen.getByRole("link", { name: "Back to tasks" }));
+    await user.click(screen.getByRole("link", { name: "Tasks" }));
 
     await screen.findByRole("heading", { name: "Feed the duck" });
     expect(screen.queryByRole("checkbox", { name })).toBeNull();
@@ -607,6 +608,191 @@ describe("routes", () => {
 
     await screen.findByText(/Can't reach the server/);
     await dialog.findByRole("button", { name: "Save changes" });
+  });
+});
+
+describe("navigation", () => {
+  // Missing in jsdom.
+  const scrollIntoView = vi.fn();
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  const TABLET = "(min-width: 48rem)";
+  const DESKTOP = "(min-width: 64rem)";
+  const MARK_DONE = "PUT /tasks/Walk the duck/mark-done";
+
+  /** Saving works from the given attempt on. */
+  const openWith = ({ savesFrom = 1, path = "/" } = {}) => {
+    let tasks = [makeTask("Walk the duck")];
+    const added: unknown[] = [];
+    const api = fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: tasks } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      [MARK_DONE]: () => {
+        if (api.count(MARK_DONE) < savesFrom) return { status: 500 };
+        tasks = [];
+        return { status: 200 };
+      },
+      "POST /task": ({ data }) => {
+        added.push(JSON.parse(data));
+        return { status: 201 };
+      },
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    return { api, added, user: userEvent.setup(), router: renderApp(path) };
+  };
+
+  const tickAndLogOut = async (user: UserEvent) => {
+    await user.click(await screen.findByRole("checkbox"));
+    await chooseInAccountMenu(user, "Log out");
+  };
+
+  it.each([
+    ["phones", []],
+    ["tablets", [TABLET]],
+    ["desktops", [TABLET, DESKTOP]],
+  ])("shows the open page on %s, and stays in place", async (_name, queries) => {
+    queries.forEach(startMatching);
+    const { user } = openWith();
+    const pages = await screen.findByRole("navigation", { name: "Pages" });
+    const link = within(pages).getByRole("link", { name: "Tasks" });
+    expect(link.getAttribute("aria-current")).toBe("page");
+
+    await chooseInAccountMenu(user, "Settings");
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(link.isConnected).toBe(true);
+    expect(link.getAttribute("aria-current")).toBeNull();
+    await user.click(link);
+    await screen.findByRole("heading", { name: "Upcoming" });
+  });
+
+  it("swaps the calendar in the sidebar for the settings", async () => {
+    [TABLET, DESKTOP].forEach(startMatching);
+    const { user } = openWith();
+    await screen.findByRole("region", { name: "Filter by day" });
+    await chooseInAccountMenu(user, "Settings");
+    const sections = await screen.findByRole("navigation", { name: "Settings" });
+    expect(within(sections).getAllByRole("link")).toHaveLength(6);
+    expect(screen.queryByRole("region", { name: "Filter by day" })).toBeNull();
+  });
+
+  it("adds a task from any page on phones", async () => {
+    const { user, added } = openWith({ path: "/settings" });
+    await user.click(await screen.findByRole("button", { name: "Add task" }));
+    await user.type(screen.getByLabelText("Task description"), "Swim");
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Add task" })
+    );
+    await screen.findByText("Task added successfully!");
+    expect(added).toHaveLength(1);
+  });
+
+  it("names the account, but does without when it can't be loaded", async () => {
+    const { user } = openWith();
+    await screen.findByRole("button", { name: "Account, Dana" });
+    await openAccountMenu(user);
+    within(screen.getByRole("menu")).getByText("dana@example.com");
+    cleanup();
+
+    fakeApi({
+      "GET /tasks": () => ({ status: 200, data: { data: [] } }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      "GET /users/me": () => ({ status: 404 }),
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const router = renderApp();
+    await screen.findByText("No pending tasks!");
+    await chooseInAccountMenu(user, "Log out");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  });
+
+  it("says that it is saving, and can't be closed meanwhile", async () => {
+    let finish = () => {};
+    const api = fakeApi({
+      "GET /tasks": () => ({
+        status: 200,
+        data: { data: [makeTask("Walk the duck")] },
+      }),
+      "GET /metrics/streak": () => ({ status: 200, data: { streak: 4 } }),
+      [MARK_DONE]: () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: 200 });
+        }),
+      "DELETE /users/logout": () => ({ status: 200 }),
+    });
+    const user = userEvent.setup();
+    const router = renderApp();
+    await tickAndLogOut(user);
+
+    await screen.findByText("Saving your changes");
+    await user.keyboard("{Escape}");
+    screen.getByText("Saving your changes");
+    expect(api.count("DELETE /users/logout")).toBe(0);
+    finish();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+  });
+
+  it("can try again when saving fails", async () => {
+    const { api, user, router } = openWith({ savesFrom: 2 });
+    await tickAndLogOut(user);
+    await screen.findByText("Couldn't save your changes");
+    screen.getByText("1 task would come back as not done.");
+    // Or the menu could be above the screen.
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(api.count("DELETE /users/logout")).toBe(0);
+
+    await user.click(screen.getByRole("menuitem", { name: "Try again" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(api.count(MARK_DONE)).toBe(2);
+    expect(api.count("DELETE /users/logout")).toBe(1);
+  });
+
+  it("can log out anyway when saving fails", async () => {
+    const { api, user, router } = openWith({ savesFrom: Infinity });
+    await tickAndLogOut(user);
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Log out anyway" })
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(api.count(MARK_DONE)).toBe(1);
+  });
+
+  it("brings the task back when staying after that", async () => {
+    const { api, user } = openWith({ savesFrom: Infinity });
+    await tickAndLogOut(user);
+    await screen.findByText("Couldn't save your changes");
+    await waitFor(() => expect(screen.queryByText("Undo")).toBeNull());
+    await user.keyboard("{Escape}");
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "Mark Walk the duck as done",
+    });
+    expect(checkbox.ariaChecked).toBe("false");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(api.count("DELETE /users/logout")).toBe(0);
+    // It is too late for that, so it isn't offered again.
+    expect(screen.queryByText("Undo")).toBeNull();
+  });
+
+  it("waits for ticked tasks in the settings too", async () => {
+    const { api, user, router } = openWith({ savesFrom: 2 });
+    await user.click(await screen.findByRole("checkbox"));
+    await chooseInAccountMenu(user, "Settings");
+    // Failed outside of logging out, so the task is back on the list.
+    await waitFor(() => expect(api.count(MARK_DONE)).toBe(1));
+    await user.click(screen.getByRole("link", { name: "Tasks" }));
+    await user.click(
+      await screen.findByRole("checkbox", { name: "Mark Walk the duck as done" })
+    );
+    await chooseInAccountMenu(user, "Settings");
+    await user.click(await screen.findByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    const routes = api.calls.map(({ route }) => route);
+    expect(routes.indexOf("DELETE /users/logout")).toBeGreaterThan(
+      routes.lastIndexOf(MARK_DONE)
+    );
   });
 });
 
